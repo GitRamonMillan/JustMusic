@@ -1,6 +1,5 @@
 # JustMusic
-
-JustMusic es un reproductor web para escuchar tu colección de música local. Explora artistas, álbumes y canciones, busca en tu biblioteca y sigue el ritmo con un visualizador de frecuencias sobre la carátula.
+Reproductor de música local desarrollado con React y Vite. Explora tu biblioteca musical, disfruta de visualizaciones de audio en tiempo real y descubre una experiencia inmersiva con fondos dinámicos basados en las carátulas de tus álbumes.
 
 ## Funciones
 
