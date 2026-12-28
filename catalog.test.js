@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {catalog} from './catalog.js'
+import {catalog, trackTitle} from './catalog.js'
 import {describe} from './metadata.js'
 
 test('agrupa invitados y ordena por disco y pista sin perder el índice original',()=>{
@@ -44,4 +44,14 @@ test('no atribuye una recopilación al primer intérprete',()=>{
   const groups = catalog(tracks)
   assert.equal(groups[0].name,'Varios artistas')
   assert.equal(groups[0].albums[0].tracks.length,2)
+})
+
+test('muestra títulos sin prefijo de pista ni extensión y conserva los números del título',()=>{
+  assert.equal(trackTitle({name:'01 - Tema.FLAC'}),'Tema')
+  assert.equal(trackTitle({path:'Disco/02. Otra.mp3'}),'Otra')
+  assert.equal(trackTitle({name:'03 Tema.m4a'}),'Tema')
+  assert.equal(trackTitle({name:'04 - Grupo - Tema.mp3',title:'Tema'}),'Tema')
+  assert.equal(trackTitle({title:'7 Years'}),'7 Years')
+  assert.equal(trackTitle({name:'01 - 1999.flac'}),'1999')
+  assert.equal(trackTitle({name:'1984.mp3'}),'1984')
 })

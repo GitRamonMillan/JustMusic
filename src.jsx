@@ -1,7 +1,7 @@
 import {Spectrum,useSpectrum} from './Spectrum.jsx'
 import {AlbumImage,coverURL,useImage} from './AlbumImage.jsx'
 import {readSession,saveSession,folderCover,isCover} from './session.js'
-import {catalog, filename} from './catalog.js'
+import {catalog, trackTitle} from './catalog.js'
 import {reconcile, collect, resolveFile, supported, saveLibrary, restoreLibrary} from './library.js'
 import {describe, readTrack, readSource} from './metadata.js'
 import React, {useMemo, useRef, useState, useEffect, useLayoutEffect} from 'react'
@@ -52,7 +52,7 @@ const LibraryList = React.memo(function LibraryList({
   const renderSong = t=><button key={t.path} aria-current={index===t.i}
                 onClick={()=>onSong(t.i)}>
                 {index===t.i && playing ? <AudioLines/> : <Music2/>}
-                <span title={t.path}>{filename(t)}</span>
+                <span title={t.path}>{trackTitle(t)}</span>
                 <small>{t.seconds ? time(t.seconds) : '—'}</small>
                 {index===t.i && playing?<Pause/>:<Play/>}
               </button>
@@ -417,7 +417,7 @@ function Player() {
           {playerImage ? <img src={playerImage} alt="" onError={()=>setCover(null)}/> : <div className={'disc '+(playing?'spin':'')}><div className="label"/></div>}
           {playing && <Spectrum analyser={spectrum.analyser}/>}
         </div>
-        <h2 title={track?.path}>{track ? filename(track) : 'Sin reproducción'}</h2>
+        <h2 title={track?.path}>{track ? trackTitle(track) : 'Sin reproducción'}</h2>
         <p>{track?.artist || 'Elige una carpeta para comenzar'}</p>
         {track && <p className="details">{[track.album,track.year,track.genre].filter(Boolean).join(' · ')}</p>}
         {quality && <p className="details quality">Archivo original · {quality}</p>}

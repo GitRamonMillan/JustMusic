@@ -43,6 +43,34 @@ Si ya tienes JustMusic en tu Mac, ajusta la variable `proyecto` para reutilizar 
 
 Selecciona **Abrir carpeta** y elige tu carpeta de música. Mantén la Terminal abierta mientras escuchas música. Para detener el servidor, pulsa **Ctrl + C**.
 
+## Actualizar una instalación existente
+
+Detén el servidor con **Ctrl + C**. En Terminal, pega el bloque siguiente. Si instalaste JustMusic en otra carpeta, ajusta la ruta. Necesitas una copia clonada con Git en la rama `main` y acceso a GitHub.
+
+```sh
+(
+  set -e
+  cd "$HOME/JustMusic"
+  if [ ! -f actualizar.sh ]; then
+    [ "$(git branch --show-current)" = main ] && [ -z "$(git status --porcelain)" ] || {
+      echo "Revisa la rama y los cambios locales con git status."
+      exit 1
+    }
+    git fetch origin main
+    git merge --ff-only --no-overwrite-ignore FETCH_HEAD
+  fi
+  bash actualizar.sh
+)
+```
+
+El bloque descarga el script si tu versión todavía no lo incluye. En las próximas actualizaciones bastará con ejecutar lo siguiente.
+
+```sh
+cd "$HOME/JustMusic" && bash actualizar.sh
+```
+
+El script comprueba el estado de Git, actualiza el código desde `origin/main`, reinstala las dependencias con `npm ci` y abre JustMusic. No modifica la carpeta de música ni las carátulas locales. Si detecta cambios locales o un historial incompatible, se detiene. Si falla la instalación de dependencias después de descargar el código, corrige el error indicado y vuelve a ejecutar el script.
+
 ## Volver a abrir JustMusic en macOS
 
 Después de la instalación anterior, pega este bloque en Terminal. Ajusta la ruta si elegiste otra carpeta.

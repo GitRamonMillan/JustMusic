@@ -5,6 +5,16 @@ export function filename(t) {
   return t.name || t.path?.split('/').pop() || t.title
 }
 
+export function trackTitle(track) {
+  const raw = track.title?.trim() || filename(track)?.trim() || 'Sin título'
+  const title = raw.replace(/\.(mp3|m4a|aac|wav|ogg|opus|flac|weba)$/i, '').trim()
+  // A leading number can also belong to the title, as in "7 Years".
+  const prefix = /^(\d{1,3})(?:\s*[-–—_.)]+\s*|\s+)/.exec(title)
+  if (!prefix) return title
+  const numbered = /^0|[-–—_.)]/.test(prefix[0]) || Number(prefix[1]) === track.number
+  return numbered ? title.slice(prefix[0].length).trim() || title : title
+}
+
 function location(t,includesRoot) {
   const folders = (t.path || '').split('/').slice(includesRoot ? 1 : 0,-1)
   const disc = folders.at(-1)?.match(/^(?:cd|disc|disco|disk)[ ._-]*(\d+)$/i)
