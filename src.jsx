@@ -37,6 +37,60 @@ function useIdlePlayer(playing) {
   return idle
 }
 
+function LibraryGroup({open,children}) {
+  const [expanded,setExpanded] = useState(open)
+  return <details open={open} onToggle={event=>setExpanded(event.currentTarget.open)}>
+    {children[0]}
+    {expanded && children[1]()}
+  </details>
+}
+
+const LibraryList = React.memo(function LibraryList({
+  wide,searching,groups,artist,album,visible,query,selectedArtist,selectedAlbum,
+  index,playing,browseTo,onSong
+}) {
+  const renderSong = t=><button key={t.path} aria-current={index===t.i}
+                onClick={()=>onSong(t.i)}>
+                {index===t.i && playing ? <AudioLines/> : <Music2/>}
+                <span title={t.path}>{filename(t)}</span>
+                <small>{t.seconds ? time(t.seconds) : '—'}</small>
+                {index===t.i && playing?<Pause/>:<Play/>}
+              </button>
+  return wide && !searching ? <div className="columns list">
+          <section>
+            <h3><Users/>Artistas <small>{groups.length}</small></h3>
+            <div>{groups.map(g=><button key={g.name} aria-pressed={artist===g}
+              onClick={()=>browseTo({artist:g.name,album:g.albums[0].name})}>
+              <span>{g.name}</span><ChevronRight/>
+            </button>)}</div>
+          </section>
+          <section>
+            <h3><Disc3/>Discos <small>{artist.albums.length}</small></h3>
+            <div key={artist.name}>{artist.albums.map(a=><button key={a.name} aria-pressed={album===a}
+              onClick={()=>browseTo({artist:artist.name,album:a.name})}>
+              <span>{a.name}</span><ChevronRight/>
+            </button>)}</div>
+          </section>
+          <section>
+            <h3><ListMusic/>Temas <small>{album.tracks.length}</small></h3>
+            <div key={artist.name+'/'+album.name}>{album.tracks.map(renderSong)}</div>
+          </section>
+        </div> : <div className="list">
+          {!visible.length && <p>No hay coincidencias.</p>}
+          {visible.map(artist=><LibraryGroup key={artist.name+':'+query} open={searching || artist.name===selectedArtist}>
+            <summary onClick={()=>{if (!searching) browseTo({artist:artist.name,album:artist.albums[0].name})}}><ChevronRight/><Users/><span>{artist.name}</span>
+              <small>{artist.albums.length} {artist.albums.length===1?'disco':'discos'}</small>
+            </summary>
+            {()=>artist.albums.map(album=><LibraryGroup key={album.name} open={searching || (artist.name===selectedArtist && album.name===selectedAlbum)}>
+              <summary onClick={()=>{if (!searching) browseTo({artist:artist.name,album:album.name})}}><ChevronRight/><Disc3/><span>{album.name}</span>
+                <small>{album.tracks.length} {album.tracks.length===1?'tema':'temas'}</small>
+              </summary>
+              {()=>album.tracks.map(renderSong)}
+            </LibraryGroup>)}
+          </LibraryGroup>)}
+        </div>
+})
+
 function Player() {
   const picker = useRef()
   const audio = useRef()
@@ -330,13 +384,12 @@ function Player() {
   const custom = useImage(currentURL,coverVersion)
   const otherImage = useImage(selectedURL!==currentURL ? selectedURL : null,coverVersion)
   const playerImage = custom || (cover && cover.file===activeFile ? cover.url : null)
-  const renderSong = t=><button key={t.path} aria-current={index===t.i}
-                onClick={()=>index===t.i?toggle():load(tracks,t.i)}>
-                {index===t.i && playing ? <AudioLines/> : <Music2/>}
-                <span title={t.path}>{filename(t)}</span>
-                <small>{t.seconds ? time(t.seconds) : '—'}</small>
-                {index===t.i && playing?<Pause/>:<Play/>}
-              </button>
+  // Keep the latest playback handlers without invalidating the list on timeupdate.
+  const songAction = useRef(null)
+  useLayoutEffect(()=>{
+    songAction.current = i=>index===i ? toggle() : load(tracks,i)
+  })
+  const onSong = React.useCallback(i=>songAction.current(i), [])
   return <>
     <audio ref={audio} loop={repeat} muted={muted}
       onPlaying={()=>setPlaying(true)} onPause={()=>setPlaying(false)}
@@ -401,39 +454,8 @@ function Player() {
           <p>Abre una carpeta de tu equipo para escuchar tu música aquí.</p>
           <small>El audio permanece en tu carpeta.</small>
           <button disabled={busy} onClick={choose}>Seleccionar carpeta</button>
-        </div> : wide && !searching ? <div className="columns list">
-          <section>
-            <h3><Users/>Artistas <small>{groups.length}</small></h3>
-            <div>{groups.map(g=><button key={g.name} aria-pressed={artist===g}
-              onClick={()=>browseTo({artist:g.name,album:g.albums[0].name})}>
-              <span>{g.name}</span><ChevronRight/>
-            </button>)}</div>
-          </section>
-          <section>
-            <h3><Disc3/>Discos <small>{artist.albums.length}</small></h3>
-            <div key={artist.name}>{artist.albums.map(a=><button key={a.name} aria-pressed={album===a}
-              onClick={()=>browseTo({artist:artist.name,album:a.name})}>
-              <span>{a.name}</span><ChevronRight/>
-            </button>)}</div>
-          </section>
-          <section>
-            <h3><ListMusic/>Temas <small>{album.tracks.length}</small></h3>
-            <div key={artist.name+'/'+album.name}>{album.tracks.map(renderSong)}</div>
-          </section>
-        </div> : <div className="list">
-          {!visible.length && <p>No hay coincidencias.</p>}
-          {visible.map(artist=><details key={artist.name+':'+query} open={searching || artist.name===selectedArtist}>
-            <summary onClick={()=>{if (!searching) browseTo({artist:artist.name,album:artist.albums[0].name})}}><ChevronRight/><Users/><span>{artist.name}</span>
-              <small>{artist.albums.length} {artist.albums.length===1?'disco':'discos'}</small>
-            </summary>
-            {artist.albums.map(album=><details key={album.name} open={searching || (artist.name===selectedArtist && album.name===selectedAlbum)}>
-              <summary onClick={()=>{if (!searching) browseTo({artist:artist.name,album:album.name})}}><ChevronRight/><Disc3/><span>{album.name}</span>
-                <small>{album.tracks.length} {album.tracks.length===1?'tema':'temas'}</small>
-              </summary>
-              {album.tracks.map(renderSong)}
-            </details>)}
-          </details>)}
-        </div>}
+        </div> : <LibraryList {...{wide,searching,groups,artist,album,visible,query,selectedArtist,selectedAlbum,
+            index,playing,browseTo}} onSong={onSong}/>}
       </section>
     </main>
   </>
