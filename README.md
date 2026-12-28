@@ -9,18 +9,68 @@ Reproductor de música local desarrollado con React y Vite. Explora tu bibliotec
 - Interfaz adaptable a móviles y escritorio.
 - Modo centrado tras 10 segundos de inactividad durante la reproducción. La carátula se convierte en un fondo desenfocado. Mueve el mouse, toca la pantalla o pulsa una tecla para volver a la biblioteca.
 
-## Ejecutar en local
+## Instalación rápida en macOS
 
-Necesitas Node.js y npm. El proyecto se ha probado con Node.js 20.20.2.
+Abre **Terminal** y copia el bloque completo. Necesitas conexión a internet. Si macOS solicita instalar las herramientas de línea de comandos de Apple, pulsa **Instalar**, espera a que termine y vuelve a pegar el bloque. Estas herramientas incluyen Git.
 
-Desde la carpeta del proyecto, ejecuta
+El bloque descarga JustMusic en `~/JustMusic`, instala [nvm](https://github.com/nvm-sh/nvm) si hace falta, instala Node.js 24 con npm y descarga las dependencias del proyecto. Al terminar, abre el reproductor en tu navegador.
 
 ```sh
-npm ci
-npm run dev
+(
+  set -e
+  git --version
+  proyecto="$HOME/JustMusic"
+  if [ ! -d "$proyecto/.git" ]; then
+    git clone https://github.com/GitRamonMillan/JustMusic.git "$proyecto"
+  fi
+  cd "$proyecto"
+  [ "$(git remote get-url origin)" = "https://github.com/GitRamonMillan/JustMusic.git" ] || {
+    echo "La carpeta pertenece a otro repositorio o usa otra URL. Revisa el origen antes de continuar."
+    exit 1
+  }
+  export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+  if [ ! -s "$NVM_DIR/nvm.sh" ]; then
+    git clone --depth 1 --branch v0.42.0 https://github.com/nvm-sh/nvm.git "$NVM_DIR"
+  fi
+  . "$NVM_DIR/nvm.sh" --no-use
+  nvm install 24
+  npm ci
+  npm run dev -- --open
+)
 ```
 
-Abre la dirección local que muestra Vite y selecciona **Abrir carpeta**. Elige la carpeta que contiene tu música. Para detener el servidor, pulsa Ctrl + C en la terminal.
+Si ya tienes JustMusic en tu Mac, ajusta la variable `proyecto` para reutilizar tu copia local con el mismo origen HTTPS. Si GitHub te pide iniciar sesión, usa una cuenta con acceso al repositorio.
+
+Selecciona **Abrir carpeta** y elige tu carpeta de música. Mantén la Terminal abierta mientras escuchas música. Para detener el servidor, pulsa **Ctrl + C**.
+
+## Volver a abrir JustMusic en macOS
+
+Después de la instalación anterior, pega este bloque en Terminal. Ajusta la ruta si elegiste otra carpeta.
+
+```sh
+(
+  set -e
+  cd "$HOME/JustMusic"
+  export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+  . "$NVM_DIR/nvm.sh" --no-use
+  nvm use 24
+  npm run dev -- --open
+)
+```
+
+## Si ya tienes Git, Node.js y npm
+
+Con Node.js 20.19 o posterior de la serie 20, o bien 22.12 o superior, puedes ejecutar estos comandos desde la carpeta donde quieras guardar el proyecto. Si ya lo descargaste, abre una terminal en la carpeta del proyecto y ejecuta solo las dos últimas líneas.
+
+```sh
+git clone https://github.com/GitRamonMillan/JustMusic.git && cd JustMusic &&
+npm ci &&
+npm run dev -- --open
+```
+
+Si el navegador no se abre, visita la dirección local que muestra Vite en la terminal.
+
+## Formatos compatibles
 
 JustMusic reconoce archivos MP3, M4A, AAC, WAV, OGG, Opus, FLAC y WebA. La reproducción depende de los códecs disponibles en el navegador. Según el navegador, puede ser necesario volver a seleccionar la carpeta o conceder acceso al regresar.
 
