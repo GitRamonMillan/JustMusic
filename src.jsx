@@ -1,3 +1,6 @@
+import {ListDialog,Playlists} from './Playlists.jsx'
+import {readLists,queue} from './playlists.js'
+import {Plus} from 'lucide-react'
 import {Spectrum,useSpectrum} from './Spectrum.jsx'
 import {AlbumImage,coverURL,useImage} from './AlbumImage.jsx'
 import {readSession,saveSession,folderCover,isCover} from './session.js'
@@ -47,15 +50,17 @@ function LibraryGroup({open,children}) {
 
 const LibraryList = React.memo(function LibraryList({
   wide,searching,groups,artist,album,visible,query,selectedArtist,selectedAlbum,
-  index,playing,browseTo,onSong
+  index,playing,browseTo,onSong,add
 }) {
-  const renderSong = t=><button key={t.path} aria-current={index===t.i}
+  const renderSong = t=><div className="song" key={t.path}><button aria-current={index===t.i}
                 onClick={()=>onSong(t.i)}>
                 {index===t.i && playing ? <AudioLines/> : <Music2/>}
                 <span title={t.path}>{trackTitle(t)}</span>
                 <small>{t.seconds ? time(t.seconds) : '—'}</small>
                 {index===t.i && playing?<Pause/>:<Play/>}
               </button>
+              <button title={'Añadir a lista · '+trackTitle(t)} onClick={()=>add(t.path)}><Plus/></button>
+            </div>
   return wide && !searching ? <div className="columns list">
           <section>
             <h3><Users/>Artistas <small>{groups.length}</small></h3>
@@ -98,7 +103,12 @@ function Player() {
   const [tracks, setTracks] = useState([])
   const [index, select] = useState(0)
   const [playing, setPlaying] = useState(false)
-  const idle = useIdlePlayer(playing)
+  const [lists,update] = useState(()=>{try { return readLists() } catch { return null }})
+  const [selected,selectList] = useState()
+  const [activeId,setActive] = useState()
+  const [showLists,show] = useState(false)
+  const [request,ask] = useState(null)
+  const idle = useIdlePlayer(playing && !request) && !request
   const panel = useRef(null)
   const previousIdle = useRef(idle)
   useLayoutEffect(()=>{
@@ -199,7 +209,7 @@ function Player() {
         resetAudio(Math.max(i,0))
       } else select(i)
       selectedPath.current = list[Math.max(i,0)]?.path
-      if (switching) { search(''); browseTo(null) }
+      if (switching) { setActive(null); search(''); browseTo(null) }
       folder.current = directory
       files.current = localFiles
       setConnected(!!directory)
@@ -338,10 +348,17 @@ function Player() {
   }
   const includesRoot = !folder.current
   const groups = useMemo(()=>catalog(tracks,'',includesRoot),[tracks,includesRoot])
-  const order = useMemo(()=>groups.flatMap(g=>g.albums.flatMap(a=>a.tracks.map(t=>t.i))),[groups])
+  const root = folder.current ? folder.current.name+'/' : ''
+  const add = React.useCallback(path=>ask({path:root+path}),[root])
+  const indices = useMemo(()=>new Map(tracks.map((t,i)=>[root+t.path,i])),[tracks,root])
+  const list = lists?.find(l=>l.id===selected) || lists?.[0]
+  const active = lists?.find(l=>l.id===activeId)
+  const playlistOrder = useMemo(()=>active ? queue(active.paths,indices) : [],[active,indices])
+  const libraryOrder = useMemo(()=>groups.flatMap(g=>g.albums.flatMap(a=>a.tracks.map(t=>t.i))),[groups])
+  const order = playlistOrder.length ? playlistOrder : libraryOrder
   const positionInList = order.indexOf(index)
   function next() {
-    const step = random ? 1+Math.floor(Math.random()*(tracks.length-1)) : 1
+    const step = random ? 1+Math.floor(Math.random()*(order.length-1)) : 1
     load(tracks,order[(positionInList+step)%order.length])
   }
   const searching = !!query.trim()
@@ -387,9 +404,14 @@ function Player() {
   // Keep the latest playback handlers without invalidating the list on timeupdate.
   const songAction = useRef(null)
   useLayoutEffect(()=>{
-    songAction.current = i=>index===i ? toggle() : load(tracks,i)
+    songAction.current = (i,id)=>{
+      setActive(id)
+      if (index!==i) load(tracks,i)
+      else if (playing && active?.id!==id) return
+      else toggle()
+    }
   })
-  const onSong = React.useCallback(i=>songAction.current(i), [])
+  const onSong = React.useCallback((i,id)=>songAction.current(i,id), [])
   return <>
     <audio ref={audio} loop={repeat} muted={muted}
       onPlaying={()=>setPlaying(true)} onPause={()=>setPlaying(false)}
@@ -426,7 +448,7 @@ function Player() {
         <div className="times"><span>{time(position)}</span>{time(duration)}</div>
         <fieldset disabled={!track}>
           <IconButton label="Aleatorio" icon={Shuffle} aria-pressed={random} onClick={()=>shuffle(!random)}/>
-          <IconButton label="Anterior" icon={SkipBack} onClick={()=>load(tracks,order[(positionInList+order.length-1)%order.length])}/>
+          <IconButton label="Anterior" icon={SkipBack} onClick={()=>load(tracks,order[(Math.max(0,positionInList)+order.length-1)%order.length])}/>
           <IconButton className="play" label={playing?'Pausar':'Reproducir'} icon={playing?Pause:Play} onClick={toggle}/>
           <IconButton label="Siguiente" icon={SkipForward} onClick={next}/>
           <IconButton label="Repetir pista" icon={Repeat1} aria-pressed={repeat} onClick={()=>loop(!repeat)}/>
@@ -438,26 +460,34 @@ function Player() {
         </div>
       </section>
       <section className="library">
-        <div className="toolbar"><div className="heading"><h1>Biblioteca</h1><small>{tracks.length} {tracks.length===1?'canción':'canciones'}</small></div>
-        <label><Search size={19}/><input type="search" placeholder="Buscar por tema, artista o álbum" aria-label="Buscar por tema, artista o álbum" value={query} onChange={e=>search(e.target.value)} disabled={!track}/></label></div>
+        <div className="actions views">
+          <button aria-pressed={!showLists} onClick={()=>show(false)}>Biblioteca</button>
+          <button aria-pressed={showLists} onClick={()=>show(true)}><ListMusic size={18}/>Mis listas</button>
+          {!!playlistOrder.length && <button className="now" onClick={()=>{selectList(active.id);show(true)}}>Cola · {active.name}</button>}
+        </div>
+        {!showLists && <div className="toolbar"><div className="heading"><h1>Biblioteca</h1><small>{tracks.length} {tracks.length===1?'canción':'canciones'}</small></div>
+        <label><Search size={19}/><input type="search" placeholder="Buscar por tema, artista o álbum" aria-label="Buscar por tema, artista o álbum" value={query} onChange={e=>search(e.target.value)} disabled={!track}/></label></div>}
         {storage && <p role="status">{storage}</p>}
         {(folder.current || track) && <div className="sync">
           <small>{durable===true ? 'Almacenamiento persistente' : 'Almacenamiento local'}</small>
           <button disabled={busy} onClick={reconnect}>{connected?'Sincronizar':'Reconectar carpeta'}</button>
         </div>}
-        {selectedURL && !searching && <AlbumImage key={selectedURL} artist={selectedArtist} album={selectedAlbum}
+        {!showLists && selectedURL && !searching && <AlbumImage key={selectedURL} artist={selectedArtist} album={selectedAlbum}
           url={selectedURL} src={selectedURL===currentURL ? custom : otherImage} onSaved={()=>refreshCover(v=>v+1)}/>}
         {error && <p role="alert">{error}</p>}
-        {!track ? <div className="empty">
+        {!lists && <p role="alert">No se pudieron leer las listas guardadas. Comprueba el almacenamiento del navegador.</p>}
+        {showLists ? lists && <Playlists {...{lists,list,selectList,ask,indices,tracks,index,playing,active,onSong,update}}/> :
+        !track ? <div className="empty">
           <div><ListMusic size={34}/></div>
           <h3>Tu biblioteca está vacía</h3>
           <p>Abre una carpeta de tu equipo para escuchar tu música aquí.</p>
           <small>El audio permanece en tu carpeta.</small>
           <button disabled={busy} onClick={choose}>Seleccionar carpeta</button>
         </div> : <LibraryList {...{wide,searching,groups,artist,album,visible,query,selectedArtist,selectedAlbum,
-            index,playing,browseTo}} onSong={onSong}/>}
+            index,playing,browseTo,add}} onSong={onSong}/>}
       </section>
     </main>
+    {request && lists && <ListDialog {...{request,lists,update,selectList}} close={()=>ask(null)}/>}
   </>
 }
 createRoot(document.getElementById('root')).render(<Player/>)

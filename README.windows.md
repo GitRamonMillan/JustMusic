@@ -33,6 +33,14 @@ Para actualizar, detén el servidor y abre **actualizar.cmd**. El script comprue
 
 Si usaste el ZIP, descarga y extrae la nueva versión en otra carpeta. Copia allí tu carpeta `caratulas` antes de iniciar la instalación. Conserva la versión anterior hasta comprobar que todo funciona.
 
+## Listas de reproducción
+
+Pulsa **+** junto a un tema de la biblioteca o de los resultados de búsqueda. Elige una lista o escribe un nombre y pulsa **Crear y añadir**. Cada tema puede aparecer una vez por lista.
+
+En **Mis listas** puedes crear, renombrar y eliminar listas. Usa las flechas para ordenar los temas y la **×** para quitarlos sin borrar los archivos. Pulsa un tema para escuchar la lista desde ahí. Anterior, siguiente y aleatorio siguen esa lista mientras exploras la biblioteca. Para volver a reproducir toda la biblioteca, selecciona un tema desde **Biblioteca**.
+
+Las listas se guardan en este navegador y dirección local. Se identifica cada tema por el nombre de la carpeta raíz y la ruta relativa. Si cambias de carpeta, los temas ausentes se conservan y se omiten al reproducir. Dos carpetas con el mismo nombre y rutas idénticas pueden coincidir. Borrar los datos del sitio elimina las listas.
+
 ## Formatos y datos locales
 
 JustMusic reconoce MP3, M4A, AAC, WAV, OGG, Opus, FLAC y WebA. La reproducción depende de los códecs del navegador. Quizás debas volver a conceder acceso a la carpeta al regresar.
