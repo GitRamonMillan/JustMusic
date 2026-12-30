@@ -45,6 +45,22 @@ Si usaste el ZIP, descarga y extrae la nueva versión en otra carpeta. Copia all
 
 Los scripts abren [JustMusic en localhost](http://localhost:5173). Si el puerto está ocupado, cierra la otra instancia antes de iniciar. Usa siempre el mismo navegador, perfil y puerto para recuperar tus listas, biblioteca y ajustes. Si antes usabas otro puerto, puedes mantenerlo con `npm start -- --port 5174` (en PowerShell, `npm.cmd start -- --port 5174`). Cambia 5174 por tu puerto anterior. Mantén la música fuera de la carpeta de instalación.
 
+## Fuentes de música
+
+En **Fuentes → Añadir carpeta**, elige una ubicación por vez. Todas aparecen en la misma biblioteca. Usa el botón de sincronización de cada carpeta para actualizarla o reconectarla. Si el navegador solicita permisos al volver, selecciona la ubicación original. Quitar una carpeta retira sus temas del catálogo sin modificar archivos ni listas. Las rutas incluyen el nombre de la carpeta y un sufijo para distinguir ubicaciones homónimas. Evita agregar una carpeta y sus subcarpetas por separado.
+
+En **Fuentes → Servicios de música**, elige Spotify o YouTube Music. Busca un tema o guarda un nombre y un enlace compartido de `open.spotify.com` o `music.youtube.com`. La búsqueda y reproducción se abren en el servicio externo. Los enlaces se guardan en el navegador. No se importan cuentas, audio ni playlists remotas. Para añadir servicios, registra su dominio y las funciones de búsqueda y validación de enlaces en `providers.js`.
+
+### Versiones de una canción
+
+La biblioteca muestra la carpeta de origen bajo el título. Pulsa el contador **2×** o la ruta del reproductor para ver las rutas relativas, la calidad y el tamaño, reproducir una versión concreta o añadirla a una lista. El navegador no muestra la ruta absoluta.
+
+Se agrupan posibles versiones dentro del mismo disco cuando coinciden artista, título, álbum, numeración y marcas de edición, con hasta dos segundos de diferencia. Las pistas sin duración o artista identificable se mantienen separadas. La agrupación es aproximada. Al abrir el selector se comparan localmente los archivos accesibles de igual tamaño byte por byte. **Copia exacta** indica igualdad del archivo completo. Diferencias en etiquetas o carátulas pueden hacer que dos archivos con el mismo audio aparezcan como distintos.
+
+En **Fuentes → Versión al reproducir**, elige mejor calidad estimada (predeterminada), prioridad de carpetas (ordénalas con las flechas), última versión reproducida o selección manual. Se prefieren las carpetas disponibles. Las listas conservan la ruta concreta que añadiste y cada archivo mantiene su propia nube.
+
+Para actualizar, usa el mismo navegador, perfil, dirección y puerto. El catálogo anterior se conserva en IndexedDB y la nueva biblioteca se guarda por separado. La primera sincronización puede tardar al leer información de calidad. Si una carpeta necesita permiso, reconéctala desde su fila antes de volver a añadirla.
+
 ## Listas de reproducción
 
 Pulsa **+** junto a un tema de la biblioteca o de los resultados de búsqueda. Elige una lista o escribe un nombre y pulsa **Crear y añadir**. Cada tema puede aparecer una vez por lista.
@@ -203,6 +219,22 @@ For ZIP installations, download and extract the new release into a separate fold
 ## Local address and saved data
 
 The scripts open [JustMusic on localhost](http://localhost:5173). If the port is busy, close the other instance first. Use the same browser, profile and port to recover your library, playlists and settings. To keep using an older port, run `npm start -- --port 5174` or, in PowerShell, `npm.cmd start -- --port 5174`. Replace 5174 with your previous port. Keep music outside the installation folder.
+
+## Music sources
+
+Use **Fuentes → Añadir carpeta** to add one folder at a time to a shared library. Sync or reconnect each folder individually. Select the original folder if the browser asks again. Removing a folder leaves files and playlists untouched. Paths include the folder name and a suffix for duplicate names. Avoid adding a folder and its subfolders separately.
+
+Under **Fuentes → Servicios de música**, choose Spotify or YouTube Music. Search for a track or save a name and a shared link from `open.spotify.com` or `music.youtube.com`. Search and playback open on the external service. Bookmarks stay in the browser. JustMusic does not import accounts, audio or remote playlists. Add more services by registering the domain, search and link validation functions in `providers.js`.
+
+### Track versions
+
+The library shows the source folder below each title. Click **2×** or the path in the player to see relative paths, quality and size, play a specific file or add it to a playlist. The browser does not expose absolute paths.
+
+Within an album, JustMusic groups possible versions with matching artist, title, album, numbering and edition markers when durations are within two seconds. Tracks without a known artist or duration stay separate. Grouping is approximate. Opening the selector compares accessible files of equal size byte by byte locally. **Copia exacta** means the entire file matches. Different artwork or tags can make files with identical audio appear distinct.
+
+Under **Fuentes → Versión al reproducir**, choose estimated best quality (default), folder priority (use the arrows), last version played or manual selection. Available folders take precedence. Playlists retain the exact file you added and each file keeps its own cloud.
+
+When updating, keep the same browser, profile, address and port. IndexedDB retains the previous catalog and stores the new library separately. The first sync may take longer to read quality information. If a folder requires permission, reconnect it from its row before adding it again.
 
 ## Playlists
 

@@ -130,7 +130,7 @@ export const Playlists = React.memo(function Playlists({lists,list,selectList,as
         return <div className="song" key={path}>
           <button disabled={!t} aria-current={current} onClick={()=>onSong(i,list.id)}>
             {current && playing?<Pause/>:<Play/>}
-            <span title={path}>{title}<small>{t ? [t.artist,t.album].filter(Boolean).join(' · ') : 'No disponible en esta carpeta'}</small></span>
+            <span title={path}>{title}<small>{t ? [path.split('/')[0],t.artist,t.album].filter(Boolean).join(' · ') : 'No disponible en esta carpeta'}</small></span>
           </button>
           <button title={'Subir '+title} disabled={!n} onClick={()=>edit(path,-1)}><ArrowUp/></button>
           <button title={'Bajar '+title} disabled={n===list.paths.length-1} onClick={()=>edit(path,1)}><ArrowDown/></button>

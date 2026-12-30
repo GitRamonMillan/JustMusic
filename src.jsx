@@ -1,17 +1,20 @@
 import {demoDetail} from './demo.js'
 import {ListDialog,Playlists} from './Playlists.jsx'
 import {readLists,queue} from './playlists.js'
+import {Versions} from './Versions.jsx'
+import {groupVersions,modes,origin,selectVersion} from './versions.js'
+import {Sources} from './Sources.jsx'
 import {Assistant} from './Assistant.jsx'
 import {Plus,Settings,Sparkles,HeartHandshake,Maximize2,Minimize2} from 'lucide-react'
 import {Spectrum,useSpectrum} from './Spectrum.jsx'
 import {AlbumImage,coverURL,useImage} from './AlbumImage.jsx'
 import {readSession,saveSession,folderCover,isCover} from './session.js'
 import {catalog, trackTitle} from './catalog.js'
-import {reconcile, collect, resolveFile, supported, saveLibrary, restoreLibrary} from './library.js'
+import {scanSource, sourceId, locate, resolveFile, supported, saveSources, unpackLibrary, restoreLibrary} from './library.js'
 import {describe, readTrack, readSource} from './metadata.js'
 import React, {useMemo, useRef, useState, useEffect, useLayoutEffect} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Disc3, Users, ChevronRight, AudioLines, FolderOpen, Search, Play, Pause, SkipBack, SkipForward, Shuffle, Repeat1, Volume2, VolumeX, Music2, ListMusic} from 'lucide-react'
+import {Disc3, Users, ChevronRight, AudioLines, Search, Play, Pause, SkipBack, SkipForward, Shuffle, Repeat1, Volume2, VolumeX, Music2, ListMusic} from 'lucide-react'
 import './style.css'
 
 function time(seconds) {
@@ -30,15 +33,16 @@ function LibraryGroup({open,children}) {
 
 const LibraryList = React.memo(function LibraryList({
   wide,searching,groups,artist,album,visible,query,selectedArtist,selectedAlbum,
-  index,playing,browseTo,onSong,add
+  index,playing,browseTo,onSong,add,inspect
 }) {
   const renderSong = t=><div className="song" key={t.path}><button aria-current={index===t.i}
                 onClick={()=>onSong(t.i)}>
                 {index===t.i && playing ? <AudioLines/> : <Music2/>}
-                <span title={t.path}>{trackTitle(t)}</span>
+                <span title={t.path}>{trackTitle(t)}<small className="source-tag">{origin(t)}</small></span>
                 <small>{t.seconds ? time(t.seconds) : '—'}</small>
                 {index===t.i && playing?<Pause/>:<Play/>}
               </button>
+              {t.versions.length>1 && <button className="version-count" title={'Ver versiones de '+trackTitle(t)} onClick={()=>inspect(t.i)}>{t.versions.length}×</button>}
               <button title={'Añadir a lista · '+trackTitle(t)} onClick={()=>add(t.path)}><Plus/></button>
             </div>
   return wide && !searching ? <div className="columns list">
@@ -114,129 +118,158 @@ function Player() {
   const track = tracks[index]
   const [cover, setCover] = useState(null)
   const [busy,setBusy] = useState(true)
-  const [connected,setConnected] = useState(false)
   const [durable,setDurable] = useState(null)
   const resume = useRef(0)
   const selectedPath = useRef(null)
   const [storage, setStorage] = useState('Recuperando biblioteca…')
-  const folder = useRef()
-  const files = useRef(new Map())
+  const sourcesRef=useRef([])
+  const [sources,setSources]=useState([])
+  const [inspected,inspect]=useState(null)
+  const [mode,setMode]=useState(()=>{
+    try {
+      const saved=localStorage.getItem('JustMusic.versionMode')
+      if (Object.hasOwn(modes,saved)) return saved
+    } catch {}
+    return 'quality'
+  })
+  const [recent,rememberVersion]=useState(()=>{
+    try { return new Map(JSON.parse(localStorage.getItem('JustMusic.recentVersions'))) } catch {return new Map()}
+  })
+  function changeMode(value) {
+    setMode(value)
+    try {localStorage.setItem('JustMusic.versionMode',value)} catch {warn('No se pudo guardar la preferencia.')}
+  }
+  async function moveSource(index,step) {
+    const next=sources.slice()
+    next.splice(index+step,0,next.splice(index,1)[0])
+    setBusy(true)
+    publish(next,tracks)
+    await store(next,tracks,'Prioridad de carpetas actualizada.')
+    setBusy(false)
+  }
+  const pendingFolder=useRef()
   const selection = useRef(0)
   const [quality, setQuality] = useState('')
   const [composers,setComposers] = useState()
   const [activeFile, setActiveFile] = useState(null)
-  const catalogOnly = 'Solo se guardó el catálogo. Vuelve a abrir la carpeta para reproducir los archivos.'
+  const catalogOnly = 'Reconecta la carpeta en Fuentes para reproducir sus archivos.'
   async function persist() {
     try {
       if (navigator.storage?.persist) {
         setDurable(await navigator.storage.persisted() || await navigator.storage.persist())
       }
-    } catch { setDurable(false) }
+    } catch {}
+  }
+  function publish(next,list) {
+    sourcesRef.current=next
+    setSources(next)
+    setTracks(list)
+  }
+  async function scan(source,list) {
+    return scanSource(source,list,({name,path},file)=>{
+      const {title,artist,album}=describe({name,webkitRelativePath:path})
+      return readTrack({name,path,title,artist,album,file})
+    },(n,total)=>setStorage(source.id+' · '+n+' de '+total))
+  }
+  async function store(next,list,message) {
+    try {
+      if (!await saveSources(list,next)) message='Catálogo guardado. Reconecta las carpetas al volver.'
+    } catch {message='No se pudo guardar el catálogo local.'}
+    setStorage(message)
   }
   useEffect(()=>{
-    let active = true
+    let active=true
     async function restore() {
       try {
-        const saved = await restoreLibrary()
+        const saved=await restoreLibrary()
         if (!active) return
         setStorage('')
         if (!saved) return
-        setTracks(saved.tracks)
-        folder.current = saved.directory
-        const session = readSession(saved.tracks)
-        select(session.index)
-        browseTo(session.browse)
-        resume.current = session.seconds
-        seek(session.seconds)
-        setDuration(saved.tracks[session.index]?.seconds || 0)
-        selectedPath.current = saved.tracks[session.index]?.path
-        persist()
-        if (!saved.directory) return setStorage(catalogOnly)
-        const granted = await saved.directory.queryPermission({mode:'read'})
+        const {sources:next,tracks:previous}=unpackLibrary(saved)
+        let list=previous
+        for (const source of next) {
+          if (!active) return
+          try {
+            if (await source.directory?.queryPermission({mode:'read'})!=='granted') continue
+            const result=await scan(source,list)
+            list=result.tracks
+            source.ready=true
+          } catch {source.ready=false}
+        }
         if (!active) return
-        if (granted==='granted') await sync(saved.directory,saved.tracks)
-        else setStorage('Reconecta la carpeta para escuchar música.')
-      } catch {
-        setStorage('No se pudo recuperar el acceso local. Puedes volver a abrir la carpeta.')
-      } finally {
-        if (active) setBusy(false)
-      }
+        const session=readSession(saved.directory ? saved.tracks : previous)
+        const last=previous[session.index]
+        const i=list.findIndex(t=>t.path===last?.path && t.lastModified===last.lastModified && t.size===last.size)
+        const index=i<0?0:i
+        resume.current=i<0?0:session.seconds
+        browseTo(session.browse)
+        select(index)
+        seek(resume.current)
+        selectedPath.current=list[index]?.path
+        publish(next,list)
+        if (list.length && locate(next,list[index].path).source?.ready) load(list,index,false)
+        persist()
+        await store(next,list,next.some(s=>!s.ready)?catalogOnly:'')
+      } catch {if(active) setStorage('No se pudo recuperar la biblioteca.')}
+      finally {if(active) setBusy(false)}
     }
     restore()
     return ()=>{active=false}
   },[])
 
-  async function sync(directory,previous,localFiles=new Map(),switching=false) {
+  async function apply(next,list,message) {
+    const i=list.findIndex(t=>t.path===selectedPath.current)
+    const old=tracks.find(t=>t.path===selectedPath.current)
+    const index=Math.max(0,i)
+    publish(next,list)
+    if (i<0 || old?.lastModified!==list[i].lastModified || old?.size!==list[i].size) {
+      resume.current=0
+      resetAudio(index)
+      selectedPath.current=list[index]?.path
+      browseTo(null)
+    } else select(index)
+    if (list.length && !loaded.current && locate(next,list[index].path).source?.ready) load(list,index,false)
+    await store(next,list,message)
+  }
+  async function sync(source) {
     setBusy(true)
     warn('')
-    setStorage('Comprobando archivos…')
     try {
-      const entries = directory ? await collect(directory) :
-        Array.from(localFiles,([path,file])=>({path,name:file.name})).filter(entry=>supported(entry.name))
-      if (switching && !entries.length) {
-        setStorage('')
-        return warn('No encontré archivos de audio compatibles en esa carpeta.')
-      }
-      entries.sort((a,b)=>a.path.localeCompare(b.path,'es',{numeric:true}))
-      const {tracks:list,added,updated,removed} = await reconcile(entries,previous,
-        entry=>directory ? entry.handle.getFile() : localFiles.get(entry.path),
-        ({name,path},file)=>{
-          const {title,artist,album} = describe({name,webkitRelativePath:directory ? directory.name+'/'+path : path})
-          return readTrack({name,path,title,artist,album,file})
-        },
-        count=>setStorage('Comprobando archivos… '+count+' de '+entries.length))
-      const i = switching ? -1 : list.findIndex(t=>t.path===selectedPath.current)
-      const old = previous.find(t=>t.path===selectedPath.current)
-      if (switching || i<0 || old?.lastModified!==list[i].lastModified || old?.size!==list[i].size) {
-        resume.current = 0
-        resetAudio(Math.max(i,0))
-      } else select(i)
-      selectedPath.current = list[Math.max(i,0)]?.path
-      if (switching) { setActive(null); search(''); browseTo(null) }
-      folder.current = directory
-      files.current = localFiles
-      setConnected(!!directory)
-      setTracks(list)
-      if (list.length && !loaded.current) load(list,Math.max(i,0),false)
-      let message = added+updated+removed ?
-        'Nuevos: '+added+' · Modificados: '+updated+' · Eliminados: '+removed : 'Biblioteca al día.'
-      if (switching || added+updated+removed) {
-        try {
-          const saved = await saveLibrary(list,directory)
-          if (!saved?.directory) message = 'Catálogo guardado. Al recargar tendrás que abrir la carpeta.'
-        } catch { message = 'No se pudo guardar el catálogo en el navegador.' }
-      }
-      setStorage(message)
-    } catch (error) {
-      if (error.name==='NotAllowedError') setConnected(false)
-      setStorage('No se pudo completar la sincronización. Se conservó el catálogo anterior.')
-    } finally { setBusy(false) }
+      const result=await scan(source,tracks)
+      const existing=sources.some(s=>s.id===source.id)
+      if (!existing && !result.added) return setStorage('No encontré archivos de audio compatibles en esa carpeta.')
+      const ready={...source,ready:true}
+      const next=existing?sources.map(s=>s.id===source.id?ready:s):[...sources,ready]
+      const {added,updated,removed}=result
+      await apply(next,result.tracks,source.id+' · Nuevos: '+added+' · Modificados: '+updated+' · Eliminados: '+removed)
+    } catch {
+      setStorage('No se pudo sincronizar '+source.id+'. Se conservó el catálogo anterior.')
+    } finally {setBusy(false)}
   }
-  async function reconnect() {
-    const directory = folder.current
-    if (!directory) return choose()
+  async function reconnect(source) {
     setBusy(true)
     try {
-      if (await directory.requestPermission({mode:'read'})==='granted') {
-        setConnected(true)
-        return await sync(directory,tracks)
-      }
-      setConnected(false)
-      setStorage('Acceso denegado. Permite la lectura o vuelve a abrir la carpeta.')
-    } catch {
-      setConnected(false)
-      setStorage('Vuelve a seleccionar la carpeta para recuperar el acceso.')
-    } finally { setBusy(false) }
+      if (source.directory && await source.directory.requestPermission({mode:'read'})!=='granted')
+        return setStorage('Permite la lectura de '+source.id+' para sincronizar.')
+      await sync(source)
+    } catch {setStorage('No se pudo reconectar '+source.id+'.')}
+    finally {setBusy(false)}
+  }
+  async function remove(source) {
+    setBusy(true)
+    const list=tracks.filter(t=>!t.path.startsWith(source.id+'/'))
+    await apply(sources.filter(s=>s.id!==source.id),list,'Carpeta retirada. Los archivos se conservan.')
+    setBusy(false)
   }
   useEffect(()=>{
     const file = activeFile
     if (!file) return
     let cancelled = false
     let url
-    const path = selectedPath.current
+    const {source,relative}=locate(sourcesRef.current,selectedPath.current)
     readSource(file).catch(()=>({quality:''})).then(async ({blob,quality,composers})=>{
       if (!cancelled) setComposers(composers)
-      if (!blob && !cancelled) blob = await folderCover(folder.current,files.current,path).catch(()=>null)
+      if (!blob && !cancelled) blob = await folderCover(source.directory,source.files,relative).catch(()=>null)
       if (!cancelled) setQuality(quality)
       if (!cancelled && blob) {
         url = URL.createObjectURL(blob)
@@ -280,18 +313,17 @@ function Player() {
     resetAudio(i)
     seek(resume.current)
     const id = selection.current
-    const directory = folder.current
     const {path} = list[i]
+    const {source,relative}=locate(sourcesRef.current,path)
+    const directory=source?.directory
     selectedPath.current = path
     try {
       if (start && directory && await directory.requestPermission({mode:'read'}) !== 'granted') {
-        setConnected(false)
         throw new DOMException('','NotAllowedError')
       }
-      const file = directory ? await resolveFile(directory,path) : files.current.get(path)
+      const file = directory ? await resolveFile(directory,relative) : source?.files?.get(relative)
       if (id !== selection.current) return
       if (!file) return warn(catalogOnly)
-      if (directory) setConnected(true)
       setActiveFile(file)
       loaded.current = URL.createObjectURL(file)
       // Feed the original file directly to the native decoder at normal speed.
@@ -305,37 +337,77 @@ function Player() {
         : 'No hay acceso al archivo. Vuelve a abrir la carpeta y permite la lectura.')
     }
   }
-  async function choose() {
+  async function choose(id) {
+    pendingFolder.current=id
     if (!window.showDirectoryPicker) return picker.current.click()
     setBusy(true)
     try {
-      const directory = await window.showDirectoryPicker({mode:'read'})
+      const directory=await window.showDirectoryPicker({mode:'read'})
+      const name=directory.name
+      const target=sources.find(s=>s.id===id)
+      if (target && target.name!==name) return warn('Selecciona la carpeta '+target.name+'.')
+      for (const source of sources) {
+        if (source.directory && await directory.isSameEntry(source.directory)) {
+          if (target && source.id!==id) return warn('Esa carpeta ya está conectada.')
+          return await sync({...source,directory})
+        }
+      }
       persist()
-      const same = folder.current && await directory.isSameEntry(folder.current)
-      await sync(directory,same ? tracks : [],new Map(),!same)
+      await sync({directory,name,id:id||sourceId(sources,name)})
     } catch (error) {
       if (error.name!=='AbortError') warn('No se pudo acceder a la carpeta.')
-    } finally { setBusy(false) }
+    } finally {setBusy(false)}
   }
   function open(event) {
-    const localFiles = new Map()
-    for (const file of event.target.files) {
-      if (supported(file.name) || isCover(file.name)) localFiles.set(file.webkitRelativePath || file.name,file)
-    }
+    const selected=Array.from(event.target.files)
     event.target.value=''
+    if (!selected.length) return
+    const name=selected[0].webkitRelativePath.split('/')[0]
+    const id=pendingFolder.current
+    if (id && sources.find(s=>s.id===id)?.name!==name) return warn('Selecciona la carpeta original para reconectar.')
+    const files=new Map()
+    for (const file of selected) {
+      if (supported(file.name) || isCover(file.name)) files.set(file.webkitRelativePath.slice(name.length+1),file)
+    }
     persist()
-    sync(null,folder.current ? [] : tracks,localFiles,!!folder.current || !localFiles.has(selectedPath.current))
+    sync({name,id:id||sourceId(sources,name),files})
   }
   function toggle() {
+    if (!playing && !playlistOrder.length && current?.versions.length>1 &&
+        (!position || (mode==='manual' && !loaded.current))) return startGroup(index)
     if (!loaded.current) load(tracks,index)
     else if (audio.current.paused) play()
     else audio.current.pause()
   }
-  const includesRoot = !folder.current
-  const groups = useMemo(()=>catalog(tracks,'',includesRoot),[tracks,includesRoot])
-  const root = folder.current ? folder.current.name+'/' : ''
-  const add = React.useCallback(path=>ask({path:root+path}),[root])
-  const indices = useMemo(()=>new Map(tracks.map((t,i)=>[root+t.path,i])),[tracks,root])
+  const {groups:allGroups,byIndex}=useMemo(()=>groupVersions(catalog(tracks,'',true)),[tracks])
+  const current=byIndex.get(index)
+  const inspecting=byIndex.get(inspected)
+  const preferred=React.useCallback(group=>selectVersion(group,mode,sources,recent.get(group.path)),[mode,sources,recent])
+  const groups=useMemo(()=>allGroups.map(g=>({...g,albums:g.albums.map(a=>({...a,tracks:a.tracks.map(group=>{
+    const choice=group===current?group.versions.find(t=>t.i===index):preferred(group)
+    return {...choice,versions:group.versions}
+  })}))})),[allGroups,current,index,preferred])
+  function started() {
+    setPlaying(true)
+    if (!current || current.versions.length<2 || recent.get(current.path)===track.path) return
+    const next=new Map(recent)
+    next.set(current.path,track.path)
+    rememberVersion(next)
+    try {localStorage.setItem('JustMusic.recentVersions',JSON.stringify([...next]))} catch {}
+  }
+  function startVersion(i) {
+    inspect(null)
+    setActive(null)
+    if (i===index && loaded.current && !audio.current.ended) play()
+    else load(tracks,i)
+  }
+  function startGroup(i) {
+    const group=byIndex.get(i)
+    if (mode==='manual' && group.versions.length>1) return inspect(i)
+    startVersion(preferred(group).i)
+  }
+  const add = React.useCallback(path=>ask({path}),[])
+  const indices = useMemo(()=>new Map(tracks.map((t,i)=>[t.path,i])),[tracks])
   const list = lists?.find(l=>l.id===selected) || lists?.[0]
   const active = lists?.find(l=>l.id===activeId)
   const playlistOrder = useMemo(()=>active ? queue(active.paths,indices) : [],[active,indices])
@@ -344,10 +416,20 @@ function Player() {
   const positionInList = order.indexOf(index)
   function next() {
     const step = random ? 1+Math.floor(Math.random()*(order.length-1)) : 1
-    load(tracks,order[(positionInList+step)%order.length])
+    advance((positionInList+step)%order.length)
+  }
+  function advance(position) {
+    if (playlistOrder.length) load(tracks,order[position])
+    else startGroup(order[position])
   }
   const searching = !!query.trim()
-  const visible = useMemo(()=>query.trim() ? catalog(tracks,query,includesRoot) : groups,[tracks,query,groups,includesRoot])
+  const visible=useMemo(()=>{
+    if (!query.trim()) return groups
+    const matches=new Set(catalog(tracks,query,true).flatMap(g=>g.albums.flatMap(a=>a.tracks.map(t=>byIndex.get(t.i)))))
+    return groups.map(g=>({...g,albums:g.albums.map(a=>({...a,
+      tracks:a.tracks.filter(t=>matches.has(byIndex.get(t.i)))
+    })).filter(a=>a.tracks.length)})).filter(g=>g.albums.length)
+  },[tracks,query,groups,byIndex])
   const [wide,setWide] = useState(()=>window.matchMedia('(min-width: 1200px)').matches)
   const [browse,browseTo] = useState(null)
   useEffect(()=>{
@@ -390,16 +472,18 @@ function Player() {
   const songAction = useRef(null)
   useLayoutEffect(()=>{
     songAction.current = (i,id)=>{
+      if (!id && (index!==i || (!playing && (!position || mode==='manual')))) return startGroup(i)
       setActive(id)
       if (index!==i) load(tracks,i)
       else if (playing && active?.id!==id) return
+      else if (id && !playing) { if (loaded.current) play(); else load(tracks,i) }
       else toggle()
     }
   })
   const onSong = React.useCallback((i,id)=>songAction.current(i,id), [])
   return <>
     <audio ref={audio} loop={repeat} muted={muted}
-      onPlaying={()=>setPlaying(true)} onPause={()=>setPlaying(false)}
+      onPlaying={started} onPause={()=>setPlaying(false)}
       preload="metadata"
       onLoadedMetadata={e=>{
         const player = e.currentTarget
@@ -421,7 +505,7 @@ function Player() {
         <IconButton label="Preguntar sobre el tema" icon={Sparkles} disabled={!track} onClick={()=>setView('ask')}/>
         <IconButton label="Preferencias" icon={Settings} onClick={()=>setView('preferences')}/>
       </div>
-      <button className="folder" disabled={busy} onClick={choose}><FolderOpen size={18}/>{track?'Cambiar carpeta':'Abrir carpeta'}</button>
+      <Sources {...{sources,tracks,busy,choose,reconnect,remove,track,query,mode,changeMode,moveSource}}/>
     </header>
     <main data-assist={focused} className={focused ? 'idle' : undefined}>
       <div className="backdrop" aria-hidden="true">
@@ -436,13 +520,16 @@ function Player() {
         <h2 title={track?.path}>{track ? trackTitle(track) : 'Sin reproducción'}</h2>
         <p>{track?.artist || 'Elige una carpeta para comenzar'}</p>
         {track && <p className="details">{[track.album,track.year,track.genre].filter(Boolean).join(' · ')}</p>}
+        {track && <button className="track-location" onClick={()=>inspect(index)} title={track.path}>
+          <span>{track.path}</span>{current.versions.length>1 && <b>{current.versions.length} versiones</b>}
+        </button>}
         {quality && <p className="details quality">Archivo original · {quality}</p>}
         <input aria-label="Posición" type="range" min="0" max={duration} disabled={!duration || !activeFile} step=".1" value={position}
           onChange={e=>{audio.current.currentTime=+e.target.value;seek(+e.target.value)}}/>
         <div className="times"><span>{time(position)}</span>{time(duration)}</div>
         <fieldset disabled={!track}>
           <IconButton label="Aleatorio" icon={Shuffle} aria-pressed={random} onClick={()=>shuffle(!random)}/>
-          <IconButton label="Anterior" icon={SkipBack} onClick={()=>load(tracks,order[(Math.max(0,positionInList)+order.length-1)%order.length])}/>
+          <IconButton label="Anterior" icon={SkipBack} onClick={()=>advance((Math.max(0,positionInList)+order.length-1)%order.length)}/>
           <IconButton className="play" label={playing?'Pausar':'Reproducir'} icon={playing?Pause:Play} onClick={toggle}/>
           <IconButton label="Siguiente" icon={SkipForward} onClick={next}/>
           <IconButton label="Repetir pista" icon={Repeat1} aria-pressed={repeat} onClick={()=>loop(!repeat)}/>
@@ -462,12 +549,12 @@ function Player() {
           <button aria-pressed={showLists} onClick={()=>show(true)}><ListMusic size={18}/>Mis listas</button>
           {!!playlistOrder.length && <button className="now" onClick={()=>{selectList(active.id);show(true)}}>Cola · {active.name}</button>}
         </div>
-        {!showLists && <div className="toolbar"><div className="heading"><h1>Biblioteca</h1><small>{tracks.length} {tracks.length===1?'canción':'canciones'}</small></div>
+        {!showLists && <div className="toolbar"><div className="heading"><h1>Biblioteca</h1><small>{libraryOrder.length} {libraryOrder.length===1?'canción':'canciones'}{tracks.length>libraryOrder.length && ' · '+tracks.length+' archivos'}</small></div>
         <label><Search size={19}/><input type="search" placeholder="Buscar por tema, artista o álbum" aria-label="Buscar por tema, artista o álbum" value={query} onChange={e=>search(e.target.value)} disabled={!track}/></label></div>}
         {storage && <p role="status">{storage}</p>}
-        {(folder.current || track) && <div className="sync">
+        {sources.length>0 && <div className="sync">
           <small>{durable===true ? 'Almacenamiento persistente' : 'Almacenamiento local'}</small>
-          <button disabled={busy} onClick={reconnect}>{connected?'Sincronizar':'Reconectar carpeta'}</button>
+          <small>{sources.length} {sources.length===1?'carpeta':'carpetas'}</small>
         </div>}
         {!showLists && selectedURL && !searching && <AlbumImage key={selectedURL} artist={selectedArtist} album={selectedAlbum}
           url={selectedURL} src={selectedURL===currentURL ? custom : otherImage} onSaved={()=>refreshCover(v=>v+1)}/>}
@@ -479,12 +566,14 @@ function Player() {
           <h3>Tu biblioteca está vacía</h3>
           <p>Abre una carpeta de tu equipo para escuchar tu música aquí.</p>
           <small>El audio permanece en tu carpeta.</small>
-          <button disabled={busy} onClick={choose}>Seleccionar carpeta</button>
+          <button disabled={busy} onClick={()=>choose()}>Abrir carpeta</button>
         </div> : <LibraryList {...{wide,searching,groups,artist,album,visible,query,selectedArtist,selectedAlbum,
-            index,playing,browseTo,add}} onSong={onSong}/>}
+            index,playing,browseTo,add,inspect}} onSong={onSong}/>}
       </section>
     </main>
-    <Assistant {...{view,setView,cloud,root}} track={track && composers ? {...track,composers} : track}/>
+    {inspecting && <Versions group={inspecting} sources={sources} selected={index} preferred={mode==='manual'?null:preferred(inspecting).i}
+      close={()=>inspect(null)} play={startVersion} add={add}/>}
+    <Assistant root="" {...{view,setView,cloud}} track={track && composers ? {...track,composers} : track}/>
     {request && lists && <ListDialog {...{request,lists,update,selectList}} close={()=>ask(null)}/>}
   </>
 }
