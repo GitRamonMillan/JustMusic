@@ -33,8 +33,8 @@ export function assistantServer({send=fetch,extra=process.env.JUSTMUSIC_AI_ENDPO
       return finish(403,{error:'Usa JustMusic desde localhost.'})
     const abort=new AbortController()
     res.on('close',()=>abort.abort())
-    const signal=AbortSignal.any([abort.signal,AbortSignal.timeout(60000)])
-    let usage=null,diagnostic
+
+    let usage=null,diagnostic,warning
     try {
       let size=0
       const parts=[]
@@ -43,7 +43,9 @@ export function assistantServer({send=fetch,extra=process.env.JUSTMUSIC_AI_ENDPO
         if (size>65536) return finish(413,{error:'La solicitud es demasiado grande.'})
         parts.push(part)
       }
-      const {action,record,wrapped,session,track,question,limit,model,web,debug}=JSON.parse(Buffer.concat(parts).toString())
+      const {action,record,wrapped,session,track,question,limit,model,web,hybrid,debug}=JSON.parse(Buffer.concat(parts).toString())
+      const combined=action==='ask' && hybrid===true && web===true
+      const signal=AbortSignal.any([abort.signal,AbortSignal.timeout(combined?150000:60000)])
       if (model!==undefined && (typeof model!=='string' || !model.trim() || model.length>256))
         return finish(400,{error:'Modelo inválido.'})
       if (action==='init') {
@@ -76,7 +78,11 @@ export function assistantServer({send=fetch,extra=process.env.JUSTMUSIC_AI_ENDPO
       const config=sessions.get(session)?.config
       if (!config) return finish(401,{error:'Sesión vencida. Desbloquea la clave en Preferencias.'})
       retain(session,config)
-      const report=value=>{usage=value}
+      const report=value=>{
+        if (!usage) usage=value
+        else for (const key of ['input','output','total'])
+          usage[key]=usage[key]==null || value[key]==null ? null : usage[key]+value[key]
+      }
       if (action==='models' && config.url===openai) {
         const response=await send('https://api.openai.com/v1/models',{
           method:'GET',signal,redirect:'error',headers:{Authorization:'Bearer '+apiKey(config.key)}
@@ -99,8 +105,8 @@ export function assistantServer({send=fetch,extra=process.env.JUSTMUSIC_AI_ENDPO
       const diagnose=debug===true ? text=>{
         diagnostic=text.replaceAll(apiKey(config.key),'[oculto]').slice(0,64000)
       } : undefined
-      const results=await askModel({...config,limit:resultLimit(limit),web:!!sources,sources,diagnose},track,question,signal,send,undefined,report)
-      return finish(200,{results,usage,diagnostic,sources:sources?[...sources].slice(0,30):undefined})
+      const results=await askModel({...config,limit:resultLimit(limit),web:!!sources,hybrid:combined,warn:message=>{warning=message},sources,diagnose},track,question,signal,send,undefined,report)
+      return finish(200,{results,usage,diagnostic,warning,sources:sources?[...sources].slice(0,30):undefined})
     } catch (error) {
       const safe=/^(Pega la clave API completa|El proveedor respondió con HTTP|Respuesta incompatible|El modelo no devolvió|No hay resultados con enlaces)/.test(error.message)
       finish(502,{usage,diagnostic,error:safe?error.message:'No se pudo completar la consulta. Revisa la conexión y el proveedor.'})

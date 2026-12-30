@@ -104,3 +104,42 @@ test('búsqueda web opcional con fuentes, consumo y diagnóstico bajo demanda',a
   assert.equal(data.usage.total,30)
   assert.equal(JSON.parse(data.diagnostic).results.length,2)
 })
+
+test('híbrido conserva la nube, coteja fuentes por nodo y suma el consumo',async()=>{
+  const source='https://example.org/obra'
+  const video='https://youtu.be/abcdef123_-'
+  let fail=false
+  const server=assistantServer({send:async(target,options)=>{
+    const body=JSON.parse(options.body)
+    if (target===url) return Response.json({choices:[{message:{content:JSON.stringify({results:[
+      {title:'Raíz',connection:'emotion',children:[{title:'Hijo',connection:'culture'}]},
+      {title:'Otra',connection:'constructor',url:'https://uncited.example'}
+    ]})}}],usage:{prompt_tokens:6,completion_tokens:4,total_tokens:10}})
+    assert.deepEqual(JSON.parse(body.input).candidates.map(c=>c.parent),[null,0,null])
+    if (fail) return new Response('',{status:403})
+    return Response.json({output:[
+      {type:'web_search_call',action:{sources:[{url:source},{url:video}]}},
+      {type:'message',content:[{type:'output_text',text:JSON.stringify({results:[
+        {index:1,url:source,connection:'inspiration',text:'Detalle'},
+        {index:0,youtubeUrl:video,url:'https://uncited.example',connection:'soundtrack'},
+        {index:99,url:source}
+      ]})}]}
+    ],usage:{input_tokens:10,output_tokens:20,total_tokens:30}})
+  }})
+  const {data:{session}}=await register(server,config)
+  const params={action:'ask',session,question:'Contenidos relacionados',track:{title:'A'},web:true,hybrid:true}
+  const {data}=await request(server,params)
+  assert.deepEqual(data.usage,{input:16,output:24,total:40})
+  const [root,other]=data.results
+  assert.equal(root.connection,'emotion')
+  assert.equal(root.youtubeUrl,'https://www.youtube.com/watch?v=abcdef123_-')
+  assert.equal(root.children[0].url,source)
+  assert.equal(root.children[0].connection,'inspiration')
+  assert.equal(other.connection,null)
+  assert.equal(other.search,'Google')
+  fail=true
+  const fallback=await request(server,params)
+  assert.match(fallback.data.warning,/sugerencias iniciales/)
+  assert.equal(fallback.data.results[0].children[0].connection,'culture')
+  assert.equal(fallback.data.usage.total,10)
+})

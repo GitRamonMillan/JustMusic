@@ -1,10 +1,17 @@
+import {connections} from './assistant.js'
+import {Clapperboard,Lightbulb,Guitar,Tags,Heart,Globe,History,AudioLines,Link2,Search} from 'lucide-react'
 import {category} from './search.js'
 import React,{useRef,useState,useLayoutEffect,useMemo} from 'react'
 import {Film,BookOpen,Music2,Podcast,Compass,RotateCcw,RotateCw,Network,ArrowLeft,Pause,Play,EyeOff,Trash2,Shuffle} from 'lucide-react'
 import {turn,constellation,project,layer,ease} from './space.js'
 
+const connectionIcons={soundtrack:Clapperboard,inspiration:Lightbulb,influence:Guitar,theme:Tags,
+  emotion:Heart,culture:Globe,history:History,sound:AudioLines}
+
 function Card({item,level,expand}) {
   const [broken,fail] = useState(false)
+  const Connection=item.fallback?Search:connectionIcons[item.connection] || Link2
+  const connection=item.fallback?'Búsqueda':connections[item.connection] || 'Conexión sin clasificar'
   const kind=category(item.type)
   const Icon={film:Film,book:BookOpen,music:Music2,podcast:Podcast,other:Compass}[kind]
   const destination=item.search?'Buscar en '+item.search:item.cited?'Fuente · '+new URL(item.url).host:new URL(item.url,location.href).host
@@ -15,14 +22,22 @@ function Card({item,level,expand}) {
   const description = divider>0 ? item.text.slice(divider+3) : item.text
   return <>
     <a className="result-node" href={item.url} target="_blank" rel="noopener noreferrer" draggable={false}
-      title={affinity+parent+label+' · '+description+' · '+destination+' (nueva pestaña)'}>
+      title={connection+' · '+affinity+parent+label+' · '+description+' · '+destination+' (nueva pestaña)'}>
       {item.image && !broken ? <img alt="" draggable={false} src={item.image} referrerPolicy="no-referrer" onError={()=>fail(true)}/> : <Icon className={'art-'+kind} aria-hidden="true"/>}
       <span className="node-copy">
+        <span className="sr-only">{connection} · </span>
         <b>{level?'Nivel '+level+' · ':''}{item.search?'Buscar · '+item.search:item.cited?'Fuente · '+item.type:label===item.type?'':item.type}</b>
         <span className="node-title">{label}</span>
         <span className="node-description">{description}</span>
       </span>
     </a>
+    <span className="connection-kind" title={connection} aria-hidden="true">
+      <Connection/><span>{connection}</span>
+    </span>
+    {item.youtubeUrl && <a className="node-video" href={item.youtubeUrl} target="_blank" rel="noopener noreferrer"
+      draggable={false} aria-label={'Ver video de '+label+' en YouTube en otra pestaña'} title={'Ver '+label+' en YouTube'}>
+      <Play fill="currentColor" aria-hidden="true"/><span>YouTube</span>
+    </a>}
     {item.affinity!=null && <small className="score" title={affinity.slice(0,-3)}>{item.affinity}%</small>}
     {expand && <button title={'Explorar conexiones de '+item.text} onClick={expand}><Network size={15}/></button>}
   </>
@@ -243,7 +258,7 @@ export function Orbit({items,seconds=36,onHide,onClear}) {
       <button title="Girar a la derecha" onClick={()=>motion.current.reorient(Math.PI/6,0)}><RotateCw size={16}/></button>
       <button title="Reorganizar nodos" onClick={()=>motion.current.reorient(2.4,.87)}><Shuffle size={15}/></button>
       <button title="Ocultar nodos" onClick={onHide}><EyeOff size={15}/></button>
-      <button title="Limpiar nodos" onClick={onClear}><Trash2 size={15}/></button>
+      <button title="Limpiar nodos y borrar la nube guardada de este tema" onClick={onClear}><Trash2 size={15}/></button>
     </div>
   </>
 }

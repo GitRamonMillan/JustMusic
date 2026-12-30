@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {parseResults,seal,unlock,askModel,endpoint} from './assistant.js'
+import {estimateTokens,parseResults,seal,unlock,askModel,endpoint} from './assistant.js'
 
 const config = {key:'fake-secret',url:'https://example.org/chat',model:'demo'}
 test('cifra la configuración con sal y nonce nuevos y verifica la contraseña',async()=>{
@@ -110,4 +110,119 @@ test('una lista vacía ofrece búsquedas explícitas sin atribuir afinidad',asyn
     async()=>Response.json({choices:[{message:{content:'{"results":[]}'}}]}))
   assert.equal(items.length,2)
   assert.ok(items.every(i=>i.fallback && i.affinity===null && i.url.includes('Ejemplo')))
+})
+
+test('el prompt conserva las prioridades originales y permite nodos sin video',async()=>{
+  const credits=['Autora de prueba']
+  const track={title:'Tema',artist:'Grupo',composers:credits,path:'privado',lyrics:'privado'}
+  await askModel({...config,limit:4},track,'Contenidos relacionados',null,async(url,options)=>{
+    const {messages}=JSON.parse(options.body)
+    const prompt=messages[0].content
+    assert.deepEqual(JSON.parse(messages[1].content).tema,{title:'Tema',artist:'Grupo',composers:credits})
+    assert.match(prompt,/una de cada categoría antes de repetir/)
+    assert.match(prompt,/usa null y conserva el nodo/)
+    assert.match(prompt,/hasta 4 resultados/)
+    assert.match(prompt,/50 afinidad temática/)
+    return Response.json({choices:[{message:{content:'{"results":[]}'}}]})
+  })
+})
+
+test('las demás sugerencias usan relevancia y video opcional en ambos modos',async()=>{
+  for(const question of ['Películas relacionadas','Historia del tema','Canciones similares']){
+    for(const web of [false,true]){
+      const options={...config,url:'https://api.openai.com/v1/chat/completions',web,sources:web?new Set():undefined}
+      await askModel(options,{title:'Tema'},question,null,async(url,req)=>{
+        const body=JSON.parse(req.body)
+        const prompt=web?body.instructions:body.messages[0].content
+        assert.match(prompt,/Ordena por relevancia para la pregunta/)
+        assert.match(prompt,/"youtubeUrl":null/)
+        assert.equal(prompt.includes('solo videos de las fuentes consultadas'),web)
+        const text='{"results":[]}'
+        return Response.json(web ? {output:[{type:'message',content:[{type:'output_text',text}]}]} :
+          {choices:[{message:{content:text}}]})
+      })
+    }
+  }
+})
+
+test('conserva la fuente y el video de cada nivel y coteja los videos por identificador',()=>{
+  const url='https://example.org/obra'
+  const youtubeUrl='https://www.youtube.com/watch?v=abcdef123_-'
+  const data=JSON.stringify({results:[{title:'Obra',url,youtubeUrl:'https://youtu.be/abcdef123_-?si=extra',
+    children:[{title:'Otra obra',youtubeUrl:'https://youtube.com/shorts/987654321ab'}]}]})
+  const [root]=parseResults(data)
+  assert.equal(root.url,url)
+  assert.equal(root.youtubeUrl,youtubeUrl)
+  assert.equal(root.children[0].youtubeUrl,'https://www.youtube.com/watch?v=987654321ab')
+  const [web]=parseResults(data,2,new Set([url,youtubeUrl]))
+  assert.equal(web.youtubeUrl,youtubeUrl)
+  assert.equal(web.children[0].youtubeUrl,'')
+})
+test('omite videos ausentes, inseguros o ambiguos sin perder el nodo',()=>{
+  for (const youtubeUrl of [null,undefined,'http://youtu.be/abcdef123_-','https://youtu.be.evil.org/abcdef123_-',
+    'https://user@youtu.be/abcdef123_-','https://youtube.com/watch?v=corto','https://youtube.com/results?v=abcdef123_-']) {
+    const [item]=parseResults(JSON.stringify({results:[{title:'Obra',youtubeUrl}]}))
+    assert.equal(item.youtubeUrl,'')
+  }
+})
+
+test('solicita hasta 20 resultados principales y mantiene el límite al procesarlos',async()=>{
+  const results=Array.from({length:21},(_,i)=>({title:'Obra '+i,id:String(i)}))
+  const content=JSON.stringify({results})
+  const items=await askModel({...config,limit:20},{title:'Tema'},'Historia',null,async(url,req)=>{
+    assert.match(JSON.parse(req.body).messages[0].content,/hasta 20 resultados principales/)
+    return Response.json({choices:[{message:{content}}]})
+  })
+  assert.equal(items.length,20)
+  assert.equal(parseResults(content,15).length,15)
+  assert.equal(parseResults(content,21).length,2)
+})
+
+test('la estimación compara los modos, respeta el límite y excluye la demo',()=>{
+  assert.deepEqual(estimateTokens('demo',20),[0,0])
+  assert.deepEqual(estimateTokens('normal',2),[750,2290])
+  for (const limit of [1,2,10,20]) {
+    const ranges=['normal','web','hybrid'].map(mode=>estimateTokens(mode,limit))
+    for (const [low,high] of ranges) assert.ok(low<high)
+    for (const i of [0,1]) assert.ok(ranges[0][i]<ranges[1][i] && ranges[1][i]<ranges[2][i])
+  }
+  assert.deepEqual(estimateTokens('hybrid',20),[4850,35750])
+})
+
+test('Wonderwall en híbrido completa una lista corta con obras nuevas citadas en la misma búsqueda',async()=>{
+  const source='https://example.org/obra'
+  const options={...config,url:'https://api.openai.com/v1/chat/completions',limit:3,hybrid:true,web:true,sources:new Set()}
+  let calls=0
+  const results=await askModel(options,{title:'Wonderwall',artist:'Oasis'},'Contenidos relacionados',null,async(url,req)=>{
+    calls++
+    const body=JSON.parse(req.body)
+    if (body.messages) return Response.json({choices:[{message:{content:JSON.stringify({results:[
+      {id:'a',title:'Original',affinity:60,children:[{id:'b',title:'Hijo'}]}
+    ]})}}]})
+    assert.match(body.instructions,/hasta 2 obras principales nuevas/)
+    assert.equal(JSON.parse(body.input).tema.title,'Wonderwall')
+    const entry={id:'a',url:source,text:'Vínculo de prueba',affinity:90}
+    return Response.json({output:[
+      {type:'web_search_call',action:{sources:[{url:source}]}},
+      {type:'message',content:[{type:'output_text',text:JSON.stringify({results:[],additions:[
+        {...entry,title:'Sin fuente',url:'https://example.org/otra'},
+        {...entry,title:'Original'},{...entry,title:'Nueva'},{...entry,title:' NUEVA '},
+        {...entry,title:'Otra',affinity:50},{...entry,title:'Exceso',affinity:30}
+      ]})}]}
+    ]})
+  })
+  assert.equal(calls,2)
+  assert.deepEqual(results.map(r=>r.title),['Nueva','Original','Otra'])
+  assert.equal(results[1].children[0].title,'Hijo')
+  assert.equal(new Set(results.map(r=>r.id)).size,3)
+  assert.equal(results[0].cited,true)
+})
+
+test('un identificador reutilizado en un hijo no elimina otra obra principal',()=>{
+  const results=parseResults(JSON.stringify({results:[
+    {id:'a',title:'Uno',children:[{id:'b',title:'Secundario'}]},
+    {id:'b',title:'Dos'},{id:'b',title:'Dos'}
+  ]}),4)
+  assert.equal(results.length,2)
+  assert.notEqual(results[0].children[0].id,results[1].id)
 })

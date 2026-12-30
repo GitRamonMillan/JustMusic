@@ -46,7 +46,9 @@ function sample(group,i) {
   const type = ['Película','Historia','Canción',['Película','Serie','Libro','Podcast'][i]][group]
   const id = group+'-'+i
   const related = group===3 ? [['3-1'],['3-0','3-2'],['3-1'],[]][i] : []
-  return {id,type,text:title+' · '+description,image:illustration(group,i),
+  const connection=[['soundtrack','theme','emotion','culture'],['history','influence','inspiration','history'],
+    ['sound','emotion','influence','sound'],['theme','culture','inspiration','history']][group][i]
+  return {id,type,connection,text:title+' · '+description,image:illustration(group,i),
     url:'?demo='+id,related,children:[]}
 }
 

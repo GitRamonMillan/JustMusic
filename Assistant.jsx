@@ -1,11 +1,26 @@
+import {cloudKey,restoreCloud,saveCloud,clearCloud} from './library.js'
 import {localAI,openSession} from './assistant-client.js'
 import {Orbit} from './Orbit.jsx'
 import {demoResults,prompts} from './demo.js'
 import {createPortal} from 'react-dom'
-import React,{useState,useEffect,useRef,useMemo} from 'react'
+import React,{useState,useEffect,useRef} from 'react'
 import {Settings,Send,X,Sparkles,Eye} from 'lucide-react'
-import {apiKey,storageKey,seal,endpoint,resultLimit} from './assistant.js'
+import {apiKey,storageKey,seal,endpoint,resultLimit,resultOptions,estimateTokens} from './assistant.js'
 import {trackTitle} from './catalog.js'
+
+function TokenEstimate({mode,limit,openai}) {
+  const modes=openai ? [['normal','Normal'],['web','Web'],['hybrid','Híbrido']] : [['normal','Normal']]
+  return <section className="token-estimate" aria-label="Consumo estimado" aria-live="polite">
+    <strong>Tokens estimados por consulta</strong>
+    {modes.map(([key,label])=>
+      <div key={key} aria-current={mode===key}>
+        <span>{label}{mode===key?' · seleccionado':''}</span>
+        <span>{estimateTokens(key,limit).map(n=>n.toLocaleString('es-CL')).join(' – ')}</span>
+      </div>)}
+    <small>Entrada y salida para una pregunta breve y de 1 a 4 niveles por resultado.
+      {openai?' Web e Híbrido suman los tokens de las búsquedas.':''} El razonamiento del modelo también puede aumentar el total.</small>
+  </section>
+}
 
 function Tokens({usage}) {
   if (!usage) return null
@@ -170,7 +185,7 @@ function ResponseInfo({raw,sources}) {
   </>
 }
 
-function Question({track,config,settings,close,cloud,preferences,expired}) {
+function Question({cacheKey,track,config,settings,close,cloud,preferences,expired}) {
   const [text,setText] = useState('')
   const [answer,setAnswer] = useState('')
   const [info,setInfo] = useState({})
@@ -178,61 +193,99 @@ function Question({track,config,settings,close,cloud,preferences,expired}) {
   const [phase,setPhase] = useState('')
   const [hidden,hide] = useState(false)
   const busy = !!phase
-  const results = useMemo(()=>Array.isArray(answer) ? answer.slice(0,config.limit) : [],[answer,config.limit])
+  const results = Array.isArray(answer) ? answer : []
   const controller = useRef()
-  useEffect(()=>()=>controller.current?.abort(),[])
+  const [restored,setRestored] = useState(false)
+  const [notice,setNotice] = useState('')
+  const [loading,setLoading] = useState(!!cacheKey)
+  useEffect(()=>{
+    if (!cacheKey) return
+    let active=true
+    restoreCloud(cacheKey).then(saved=>{
+      if (!active || !saved?.results?.length) return
+      setAnswer(saved.results)
+      setInfo({sources:saved.sources})
+      setRestored(true)
+    }).catch(()=>{
+      if (active) setNotice('No se pudo leer la nube local.')
+    }).finally(()=>{if (active) setLoading(false)})
+    return ()=>{active=false; controller.current?.abort()}
+  },[cacheKey])
+  async function clear() {
+    try {
+      await clearCloud(cacheKey)
+      setAnswer('')
+      setInfo({})
+      setUsage(null)
+      setRestored(false)
+      setNotice('')
+    } catch {
+      setNotice('No se pudo borrar la nube local. Inténtalo de nuevo.')
+    }
+  }
   if (!track) return <button onClick={close}>Selecciona un tema · Cerrar</button>
   const title = trackTitle(track)
   const ready = config.demo || !!config.session
   async function send(e) {
     e.preventDefault()
     if (!ready) return settings()
-    if (!text.trim() || busy) return
+    if (!text.trim() || busy || loading) return
     const request = new AbortController()
     controller.current = request
-    const timeout = setTimeout(()=>request.abort(),60000)
-    setInfo({})
+    const timeout = setTimeout(()=>request.abort(),config.hybrid?155000:60000)
+    setNotice('')
     setUsage(null)
     setPhase('Esperando respuesta…')
     hide(false)
-    setAnswer('')
     try {
       const processing = ()=>{
         setPhase('Organizando resultados…')
         return waitForStage(request.signal,config.demo ? 300 : 32)
       }
+      let data
       if (config.demo) {
         await waitForStage(request.signal,900)
         await processing()
-        setAnswer(demoResults(text.trim()))
+        data={results:demoResults(text.trim()).slice(0,config.limit)}
       } else {
-        const {artist,album,year,genre}=track
-        const data=await localAI('ask',{session:config.session,track:{title,artist,album,year,genre},
-          question:text.trim(),limit:config.limit,debug:config.debug,web:config.web},request.signal)
+        const {artist,album,year,genre,composers}=track
+        data=await localAI('ask',{session:config.session,track:{title,artist,album,year,genre,composers},
+          question:text.trim(),limit:config.limit,debug:config.debug,web:config.web,hybrid:config.hybrid},request.signal)
         await processing()
-        setInfo({raw:data.diagnostic,sources:data.sources})
-        setUsage(data.usage)
-        setAnswer(data.results)
       }
+      request.signal.throwIfAborted()
+      setUsage(data.usage)
+      if (data.results[0]?.fallback && results.length && !results[0].fallback) {
+        setNotice('Sin recomendaciones nuevas. Se conserva la nube anterior.')
+        return
+      }
+      setInfo({raw:data.diagnostic,sources:data.sources,warning:data.warning})
+      setRestored(false)
+      setAnswer(data.results)
+      saveCloud(cacheKey,data).catch(()=>setNotice('No se pudo guardar la nube. Solo estará disponible en esta vista.'))
     } catch (error) {
       if (error.status===401) expired()
-      setInfo({raw:error.diagnostic})
+      if (!results.length) setInfo({raw:error.diagnostic})
       setUsage(error.usage)
-      setAnswer(request.signal.aborted?'Consulta cancelada.':error instanceof TypeError || error instanceof SyntaxError ?
+      setNotice(request.signal.aborted?'Consulta cancelada.':error instanceof TypeError || error instanceof SyntaxError ?
         'No se pudo consultar el servicio. Revisa la conexión y el servidor local.' : error.message)
     } finally { clearTimeout(timeout); setPhase('') }
   }
   return <>
-    {Array.isArray(answer) && !hidden && !preferences && cloud.current && createPortal(
-      <Orbit onHide={()=>hide(true)} onClear={()=>{setAnswer('');setInfo({});setUsage(null)}} items={results} seconds={config.seconds}/>,cloud.current)}
+    {!busy && results.length>0 && !hidden && !preferences && cloud.current && createPortal(
+      <Orbit onHide={()=>hide(true)} onClear={clear} items={results} seconds={config.seconds}/>,cloud.current)}
     {busy ? <div className="query-progress">
       <div role="status">{phase}<progress aria-label={phase}/></div>
       <button onClick={()=>controller.current.abort()}>Cancelar consulta</button>
     </div> : <>
     <div role="status">{Array.isArray(answer) ?
-      <span className="sr-only">{Math.min(answer.length,config.limit)} resultados</span> : answer}</div>
+      <span className="sr-only">{answer.length} resultados</span> : answer}</div>
+    {notice && <p className="search-notice" role="status">{notice}</p>}
+    {info.warning && <p className="search-notice" role="status">{info.warning}</p>}
     {results[0]?.fallback && <p className="search-notice">Sin recomendaciones. Estos nodos abren búsquedas sobre el tema.</p>}
-    <div className="response-meta"><Tokens usage={usage}/><ResponseInfo raw={config.debug?info.raw:null} sources={info.sources}/></div>
+    <div className="response-meta">
+      {restored && <small className="tokens">Nube recuperada · 0 tokens al abrir</small>}
+      <Tokens usage={usage}/><ResponseInfo raw={config.debug?info.raw:null} sources={info.sources}/></div>
     <div className="suggestions">
       {prompts.map(prompt=>
         <button key={prompt} disabled={busy} onClick={()=>setText(prompt)}>{prompt}</button>)}
@@ -240,11 +293,11 @@ function Question({track,config,settings,close,cloud,preferences,expired}) {
     <form onSubmit={send} className="prompt">
       <button type="button" aria-label="Preferencias" title="Preferencias" onClick={settings}><Settings size={17}/></button>
       {hidden && results.length>0 && <button type="button" title="Mostrar nodos" onClick={()=>hide(false)}><Eye size={17}/></button>}
-      {config.demo ? <small className="demo-badge">Demo</small> : config.web && <small className="demo-badge">Web</small>}
+      {config.demo ? <small className="demo-badge">Demo</small> : config.web && <small className="demo-badge">{config.hybrid?'Híbrido':'Web'}</small>}
       <input aria-label="Pregunta sobre el tema" placeholder={'Pregunta sobre '+title} value={text}
         onChange={e=>setText(e.target.value)} disabled={busy}/>
         <button key="send" className="folder" aria-label={ready?'Enviar':'Configurar o desbloquear'}
-          title={config.demo?'Simular respuesta local':config.session?'Enviar a '+new URL(config.url).host:'Configurar o desbloquear'} disabled={ready && !text.trim()}>
+          title={config.demo?'Simular respuesta local':config.session?'Enviar a '+new URL(config.url).host:'Configurar o desbloquear'} disabled={loading || (ready && !text.trim())}>
           {ready?<Send size={16}/>:'Configurar'}</button>
       <button type="button" aria-label="Ocultar consultas de IA" onClick={close}><X size={17}/></button>
     </form>
@@ -252,7 +305,7 @@ function Question({track,config,settings,close,cloud,preferences,expired}) {
   </>
 }
 
-export function Assistant({view,setView,track,cloud}) {
+export function Assistant({view,setView,track,cloud,root}) {
   const [config,setConfig] = useState(null)
   useEffect(()=>{
     if (!config) return
@@ -261,8 +314,9 @@ export function Assistant({view,setView,track,cloud}) {
     return ()=>{window.removeEventListener('pagehide',lock);lock()}
   },[config])
   const [debug,setDebug] = useState(false)
-  const [searchWeb,setSearchWeb] = useState(false)
-  const web=searchWeb && config?.url==='https://api.openai.com/v1/chat/completions'
+  const [mode,setMode] = useState('normal')
+  const hybrid=mode==='hybrid' && config?.url==='https://api.openai.com/v1/chat/completions'
+  const web=mode!=='normal' && config?.url==='https://api.openai.com/v1/chat/completions'
   const [demo,setDemo] = useState(()=>{
     try { return localStorage.getItem('JustMusic.demo')==='true' } catch { return false }
   })
@@ -288,6 +342,7 @@ export function Assistant({view,setView,track,cloud}) {
     return ()=>window.removeEventListener('keydown',escape)
   },[view,setView])
   if (!view) return null
+  const cacheKey=track ? cloudKey(root,track,demo) : null
   return <aside className={preferences?'assistant':'composer'} aria-label="Asistente musical"
     onPointerEnter={e=>{
       if (collapsed && e.pointerType==='mouse') setView('ask')
@@ -329,24 +384,32 @@ export function Assistant({view,setView,track,cloud}) {
         const n = Number(e.target.value)
         setLimit(n)
         try { localStorage.setItem('JustMusic.limit',String(n)) } catch {}
-      }}>{[1,2,3,4].map(n=><option key={n}>{n}</option>)}</select>
+      }}>{resultOptions.map(n=><option key={n}>{n}</option>)}</select>
     </label>
     {demo ? <>
-      <p>Respuestas ficticias para las cuatro sugerencias. No se envían consultas ni se usa tu clave.</p>
+      <p>0 tokens · Respuestas ficticias para las cuatro sugerencias. No se envían consultas ni se usa tu clave.</p>
       <button className="folder" onClick={()=>setView(track?'ask':null)}>{track?'Probar sugerencias':'Listo'}</button>
     </> : <>
     <p>El proveedor recibe tu pregunta y los metadatos. Puede tener costo. Las imágenes se cargan desde sitios externos.</p>
     {config?.url==='https://api.openai.com/v1/chat/completions' && <>
-      <label className="demo-choice"><input type="checkbox" checked={web} onChange={e=>setSearchWeb(e.target.checked)}/>Búsqueda web de OpenAI</label>
-      <p>Necesita un modelo compatible con Responses y búsqueda web. Puede generar cargos adicionales y compartir términos de búsqueda con servicios externos.</p>
+      <label>Modo de consulta
+        <select value={mode} onChange={e=>setMode(e.target.value)}>
+          <option value="normal">Normal</option>
+          <option value="web">Búsqueda web de OpenAI</option>
+          <option value="hybrid">Híbrido</option>
+        </select>
+      </label>
+      {hybrid && <p>Hace dos consultas. Primero propone conexiones y luego busca fuentes, imágenes y videos. Si faltan obras, intenta completar la lista.</p>}
+      {web && <p>Requiere Responses y búsqueda web. Puede generar cargos adicionales y compartir términos con servicios externos.</p>}
     </>}
+    <TokenEstimate mode={web?mode:'normal'} limit={limit} openai={config?.url==='https://api.openai.com/v1/chat/completions'}/>
     <label className="demo-choice"><input type="checkbox" checked={debug} onChange={e=>setDebug(e.target.checked)}/>Diagnóstico JSON</label>
     <p>Permite ver la respuesta de la próxima consulta en esta pestaña. Puede incluir información personal.</p>
     <Preferences {...{config,setConfig}} back={()=>setView(track?'ask':null)}/>
     </>}
     </>}
     <div hidden={preferences || collapsed}>
-      <Question expired={()=>setConfig(null)} key={JSON.stringify([track?.path,demo])} {...{track,cloud,preferences}} close={()=>setView('focus')} config={{...config,limit,demo,seconds,debug,web}} settings={()=>setView('player-settings')}/>
+      <Question expired={()=>setConfig(null)} key={cacheKey} cacheKey={cacheKey} {...{track,cloud,preferences}} close={()=>setView('focus')} config={{...config,limit,demo,seconds,debug,web,hybrid}} settings={()=>setView('player-settings')}/>
     </div>
   </aside>
 }

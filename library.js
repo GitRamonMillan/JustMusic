@@ -14,14 +14,14 @@ function connect() {
   })
 }
 
-async function record(value, current=()=>true) {
+async function record(key,value,current=()=>true) {
   const db = await connect()
   try {
     if (!current()) return
     return await new Promise((resolve,reject)=>{
-      const tx = db.transaction('library',value ? 'readwrite' : 'readonly')
+      const tx = db.transaction('library',value===undefined ? 'readonly' : 'readwrite')
       const store = tx.objectStore('library')
-      const request = value ? store.put(value,'active') : store.get('active')
+      const request = value===undefined ? store.get(key) : value===null ? store.delete(key) : store.put(value,key)
       tx.oncomplete = ()=>resolve(request.result)
       tx.onabort = ()=>reject(tx.error)
     })
@@ -30,21 +30,38 @@ async function record(value, current=()=>true) {
   }
 }
 
-export function restoreLibrary() {
-  return record()
+export function cloudKey(root,track,demo) {
+  return JSON.stringify(['cloud-v1',demo,root+track.path,track.size])
 }
 
-function metadata({title,artist,album,albumArtist,number,disc,genre,year,seconds,name,path,size,lastModified}) {
-  return {title,artist,album,albumArtist,number,disc,genre,year,seconds,name,path,size,lastModified}
+export function restoreCloud(key) {
+  return record(key)
+}
+
+export async function saveCloud(key,{results,sources}) {
+  if (!results?.length || results[0].fallback) return
+  return record(key,{results,sources})
+}
+
+export function clearCloud(key) {
+  return record(key,null)
+}
+
+export function restoreLibrary() {
+  return record('active')
+}
+
+function metadata({title,artist,album,albumArtist,number,disc,genre,year,composers,seconds,name,path,size,lastModified}) {
+  return {title,artist,album,albumArtist,number,disc,genre,year,composers,seconds,name,path,size,lastModified}
 }
 
 export async function saveLibrary(tracks,directory,current=()=>true) {
   const entries = tracks.map(metadata)
   try {
-    await record({tracks:entries,directory},current)
+    await record('active',{tracks:entries,directory},current)
   } catch (error) {
     if (!directory) throw error
-    await record({tracks:entries},current)
+    await record('active',{tracks:entries},current)
   }
   if (current()) return restoreLibrary()
 }

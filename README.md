@@ -1,5 +1,9 @@
 # JustMusic
 
+[Español](#español) · [English](#english)
+
+## Español
+
 **Windows** — [Instalación, inicio y actualización](README.windows.md)
 
 Reproductor de música local desarrollado con React y Vite. Explora tu biblioteca musical, disfruta de visualizaciones de audio en tiempo real y descubre una experiencia inmersiva con fondos dinámicos basados en las carátulas de tus álbumes.
@@ -122,9 +126,13 @@ Para autorizar otro proveedor compatible con Chat Completions y autenticación B
 
 En el modo de reproducción, pasa el mouse por la zona inferior central para mostrar las consultas. Al salir, la barra se oculta y conserva el borrador y los resultados. Si estás escribiendo, se mantiene abierta. En pantallas táctiles pulsa **Preguntar a la IA** y usa la × para ocultar la barra. También puedes abrir las preguntas con el icono de destellos junto a los ajustes, incluso en pausa. Elige una sugerencia o escribe una pregunta. Enter envía la pregunta desde la barra inferior. Los controles de reproducción permanecen visibles. Escape cierra el panel.
 
-Al enviar, Node.js contacta con el proveedor configurado. Comparte tu pregunta, título (puede derivarse del nombre de archivo), artista, álbum, año y género disponibles. No adjunta audio ni rutas. Pueden aplicarse cargos y políticas de retención del proveedor. Las respuestas pueden contener errores. Cambiar de pista limpia la consulta y cancela la espera. Las consultas no se guardan en JustMusic.
+Al enviar, Node.js contacta con el proveedor configurado. Comparte tu pregunta, título (puede derivarse del nombre de archivo), artista, álbum, año, género y créditos de composición disponibles. No adjunta audio ni rutas. Pueden aplicarse cargos y políticas de retención del proveedor. Las respuestas pueden contener errores. Cambiar de pista cancela la espera.
 
-El modelo debe devolver JSON con el formato `{"results":[{"id":"a","type":"película","affinity":92,"parentAffinity":null,"image":"https://…","text":"Descripción breve","url":"https://…","related":[],"children":[]}]}`. Se muestran por defecto los dos resultados válidos de mayor afinidad estimada con el tema. En Preferencias puedes elegir entre uno y cuatro. Pulsa un nodo para abrir su enlace en otra pestaña. En pantallas pequeñas desliza las sugerencias horizontalmente. Las imágenes se cargan desde sitios externos que pueden recibir tu IP. Si falta la imagen o no se puede cargar, aparece una ilustración local según el tipo de contenido. Comprueba los enlaces antes de abrirlos.
+**Nubes guardadas.** Al volver al tema en modo de reproducción se recuperan los últimos nodos y fuentes desde IndexedDB en el mismo navegador y dirección local, incluso con la clave bloqueada. Recuperarlos consume cero tokens. Las imágenes externas pueden volver a cargarse. La copia local de resultados se guarda sin cifrar y excluye la pregunta, la clave y el diagnóstico. La demo se guarda por separado. La identificación usa carpeta, ruta y tamaño del archivo.
+
+**Ocultar nodos** conserva la copia. La papelera elimina la nube de ese tema. Enviar otra consulta reemplaza la nube si hay recomendaciones nuevas. Cancelar, recibir un error o una respuesta sin recomendaciones conserva la anterior. El límite de Preferencias se aplica a consultas nuevas. Borrar los datos del sitio elimina todas las nubes.
+
+El modelo debe devolver JSON con el formato `{"results":[{"id":"a","type":"película","affinity":92,"parentAffinity":null,"image":"https://…","text":"Descripción breve","url":"https://…","youtubeUrl":null,"related":[],"children":[]}]}`. Se muestran por defecto los dos resultados válidos de mayor afinidad estimada con el tema. En Preferencias puedes elegir entre 1 y 20 resultados principales. Pulsa un nodo para abrir su enlace en otra pestaña. En pantallas pequeñas desliza las sugerencias horizontalmente. Las imágenes se cargan desde sitios externos que pueden recibir tu IP. Si falta la imagen o no se puede cargar, aparece una ilustración local según el tipo de contenido. Comprueba los enlaces antes de abrirlos.
 
 ### Pruebas sin clave API
 
@@ -136,6 +144,8 @@ Con un tema seleccionado, activa **Preferencias → Modo demo local** y pulsa **
 
 En **Preferencias → Velocidad de giro de la nube** puedes elegir 72, 36 o 18 segundos por vuelta. El ajuste normal es de 36 segundos y se guarda en el navegador. Arrastra cualquier zona de la nube en horizontal o vertical para girarla en 3D. Los controles bajo la nube permiten pausar el giro automático o girar por pasos. En escritorio aparecen también los niveles secundarios como etiquetas pequeñas. En pantallas estrechas usa el botón de conexiones para verlos. El icono de conexiones abre la cadena de un resultado, desde el nivel 1 hasta el 4 si hay datos. Pulsa **Resultados** para volver. Las líneas continuas indican la jerarquía y las punteadas unen resultados que el proveedor identifica como relacionados. Cada nodo incluye como máximo un sucesor en `children` y puede indicar otros identificadores en `related`. Los niveles se solicitan juntos, sin llamadas adicionales al girar o explorar.
 
+La afinidad estima la cercanía a la canción de 0 a 100. Una relación directa documentada corresponde a 100, una afinidad temática a 50 y la ausencia de relación a 0.
+
 La IA estima la afinidad con la canción (`affinity`, de 0 a 100) y, en cada rama, con el nodo anterior (`parentAffinity`). Los porcentajes son orientativos. Si faltan, se conserva el orden de los resultados sin puntuación. Los nodos con mayor afinidad tienden a estar más cerca de la portada. La perspectiva y el espacio disponible también influyen en la distancia visible.
 
 Pasa el mouse sobre una etiqueta para resaltar sus conexiones. Usa **Reorganizar nodos** para cambiar la distribución, **Ocultar nodos** para ocultarlos temporalmente y el ojo en la barra de consultas para recuperarlos. **Limpiar nodos** descarta los resultados. Estas acciones no hacen consultas nuevas.
@@ -144,8 +154,216 @@ La barra de actividad distingue entre espera y procesamiento. **Cancelar consult
 
 ### Enlaces, búsqueda web y diagnóstico
 
+En cualquiera de los cuatro niveles, el botón rojo **YouTube** abre en otra pestaña el video que el modelo recomienda para esa obra en `youtubeUrl`. El enlace principal se conserva. Con búsqueda web, el identificador del video debe aparecer también en las fuentes. En modo normal se valida el formato del enlace, pero el video podría estar equivocado o no estar disponible.
+
 Si falta una URL HTTPS válida, el nodo abre una búsqueda por título en IMDb, Google Books, MusicBrainz, Apple Podcasts o Google. El sitio recibe el texto al abrir el enlace. Si el modelo devuelve una lista vacía, la app muestra búsquedas sobre la canción y las identifica como tales. Los enlaces directos del modo normal son sugerencias del modelo y pueden fallar.
 
-Con OpenAI desbloqueado, activa **Búsqueda web de OpenAI** en Preferencias para usar Responses con la herramienta de búsqueda. Requiere acceso a un modelo compatible y puede generar costos adicionales. **Probar conexión** solo verifica Chat Completions. Los enlaces directos de los resultados web se cotejan con las URL devueltas por la herramienta. Consulta **Ver fuentes** para revisarlas. Si una consulta web falla, desactiva la opción para volver al modo normal.
+Con OpenAI desbloqueado, elige **Preferencias → Modo de consulta**. **Normal** usa Chat Completions. **Búsqueda web de OpenAI** usa Responses con búsqueda. **Híbrido** primero genera asociaciones y luego busca fuentes, imágenes y videos en una segunda consulta. Si faltan resultados principales, la misma búsqueda intenta completar el límite con obras nuevas que tengan una fuente consultada. Conserva las sugerencias aunque falten fuentes o falle la segunda consulta. Si la primera no propone obras, la segunda busca recomendaciones directamente.
+
+**Tokens estimados por consulta** compara los modos según el límite elegido. El rango aproxima la entrada y la salida para una pregunta breve con uno a cuatro nodos por resultado principal. Híbrido incluye ambas consultas. La demo consume cero tokens. Se excluyen los tokens variables de contenido web y razonamiento. El consumo real puede quedar fuera del rango. Al finalizar, consulta el consumo informado por el proveedor.
+
+Ambos modos web necesitan un modelo compatible con Responses y búsqueda web. Pueden generar cargos adicionales y compartir términos con servicios externos. El híbrido puede tardar más. **Probar conexión** solo verifica Chat Completions. Los enlaces a obras y videos se cotejan con las fuentes, lo cual no garantiza que la interpretación sea correcta. Consulta **Ver fuentes** para revisarlas.
+
+El icono superior izquierdo de cada nodo indica el vínculo con la canción o con el nodo anterior. Al pasar el ratón o enfocar el nodo aparece el nombre. Los tipos son banda sonora, inspiración, influencia artística, afinidad temática o emocional, contexto cultural, historia y similitud sonora. La cadena indica un vínculo sin clasificar. El porcentaje estima la afinidad por separado.
 
 Activa **Diagnóstico JSON** antes de consultar para ver el contenido devuelto por el modelo mediante **Ver JSON**. Se muestra como texto, hasta 64 000 caracteres. No incluye las cabeceras de autorización. Puede contener datos personales. Ambas opciones están desactivadas al recargar.
+
+## Apoya el proyecto
+
+Si disfrutas escuchando música con JustMusic, puedes [hacer una donación voluntaria a través de PayPal](https://paypal.me/ramonmillanh) para apoyar su desarrollo. Tú eliges el monto.
+
+---
+
+## English
+
+[Español](#español) · [English](#english)
+
+**Windows** · [Installation, startup and updates](README.windows.md#english)
+
+JustMusic is a local music player built with React and Vite. Browse your library, watch real-time audio visualizations and enjoy backgrounds based on album artwork.
+
+Playback, playlists and the demo work without an account or API key. AI features are optional. This guide uses the Spanish labels shown in the app.
+
+## Features
+
+- Shuffle, repeat a track, adjust volume and seek within a track.
+- View metadata, cover art and original file quality.
+- Save custom artwork on your computer.
+- Select and edit playlists and reorder tracks.
+- Explore a 3D cloud of recommendations with optional web search and source links.
+- Use the responsive layout on desktop or mobile.
+- Click the expand button next to the volume control to enter playback mode. Click it again or press Escape to return to the library.
+
+## Quick installation on macOS
+
+Open **Terminal** and paste the entire block. Installation requires internet access. If macOS prompts you to install Apple’s Command Line Tools, click **Install**, wait for installation to finish and paste the block again. These tools include Git.
+
+The installer reuses compatible versions of Node.js and npm. If needed, it installs [nvm](https://github.com/nvm-sh/nvm) and Node.js 24 for your user account. It downloads dependencies with `npm ci` and opens the app.
+
+```sh
+(
+  set -e
+  proyecto="$HOME/JustMusic"
+  git clone https://github.com/GitRamonMillan/JustMusic.git "$proyecto"
+  cd "$proyecto"
+  bash instalar.sh
+)
+```
+
+If you already have the project, open its folder in Terminal and run `bash instalar.sh`. Update older installations first. Keep Terminal open and click **Abrir carpeta** (Open folder) to choose your music. Press **Ctrl + C** to stop the server.
+
+## Reopen JustMusic on macOS
+
+```sh
+cd "$HOME/JustMusic" && bash iniciar.sh
+```
+
+## Update from Git on macOS
+
+Stop the server. Run the following command in Terminal, adjusting the path if needed.
+
+```sh
+cd "$HOME/JustMusic" && bash actualizar.sh
+```
+
+The updater checks the `main` branch, the official HTTPS remote and local changes. It proceeds only if Git can fast-forward. It then runs the installer and opens the app. If dependency installation fails, run `bash instalar.sh` again. The scripts leave your music and local artwork untouched.
+
+If your version predates `actualizar.sh`, run this block once.
+
+```sh
+(
+  set -e
+  cd "$HOME/JustMusic"
+  test "$(git remote get-url origin)" = https://github.com/GitRamonMillan/JustMusic.git
+  test "$(git branch --show-current)" = main
+  cambios=$(git status --porcelain)
+  test -z "$cambios"
+  git fetch origin main
+  git merge-base --is-ancestor HEAD FETCH_HEAD
+  git merge --ff-only --no-overwrite-ignore FETCH_HEAD
+  bash instalar.sh
+)
+```
+
+## Manual installation with Node.js and npm
+
+We recommend Node.js 24. Supported versions include 20.19 and later in the 20.x series, 22.12 and later in the 22.x series, and major versions above 22. From the project folder, run the following command.
+
+```sh
+npm ci --include=dev && npm start
+```
+
+## Local address and saved data
+
+The scripts open [JustMusic on localhost](http://localhost:5173). If the port is busy, close the other instance first. Use the same browser, profile and port to recover your library, playlists and settings. To keep using an older port, run `npm start -- --port 5174` or, in PowerShell, `npm.cmd start -- --port 5174`. Replace 5174 with your previous port. Keep music outside the installation folder.
+
+## Playlists
+
+Click **+** next to a track in your library or search results. Choose a playlist or enter a name and click **Crear y añadir** (Create and add). Each track can appear once per playlist.
+
+Open the selector in **Mis listas** (My playlists). Use the mouse or the arrow keys and Enter to select a playlist. Escape closes the selector. You can create, rename and delete playlists. Use the arrows to reorder tracks and **×** to remove a track from the playlist without deleting its file.
+
+Click a track to start playing from that point. Previous, next and shuffle follow the playlist while you browse. To resume playing your entire library, select a track under **Biblioteca** (Library).
+
+Playlists are saved in this browser for this local address. JustMusic identifies tracks by their root folder name and relative path. If you switch folders, missing tracks stay in your playlists and are skipped during playback. Identical paths in folders with the same name can match. Clearing site data removes your playlists.
+
+## Supported formats
+
+JustMusic recognizes MP3, M4A, AAC, WAV, OGG, Opus, FLAC and WebA files. Playback depends on the codecs available in your browser. You may need to select the folder again or grant access when you return.
+
+## Local data
+
+The browser reads music directly from the folder you select and stores your catalog and session locally. The local server saves custom artwork in `caratulas/`, which Git ignores.
+
+## Development
+
+The interface uses React and Vite. The visualizer uses Web Audio and Canvas. JustMusic reads tags with music-metadata.
+
+- `npm test` runs the tests.
+- `npm run build` builds the app in `dist/`.
+
+Custom artwork relies on a Node.js service in the local Vite server. Deploying that feature on a static host such as GitHub Pages requires changes.
+
+## Music assistant and 3D cloud
+
+Start JustMusic with its local Vite server. In **Preferencias** (Preferences), turn off **Modo demo local**. For OpenAI, keep `https://api.openai.com/v1/chat/completions` and `gpt-5-mini` if your account has access. Enter a [personal API key](https://platform.openai.com/api-keys) and choose a local password of at least 12 characters. OpenAI bills API usage separately from ChatGPT.
+
+Click **Guardar y desbloquear** (Save and unlock). With OpenAI, **Comprobar modelo** checks your project's model catalog. Under **Modelo para probar**, choose a Chat Completions model and click **Probar conexión** (Test connection). If you changed models and the test succeeds, confirm your local password and click **Guardar modelo**. Click **Listo** to finish.
+
+The test sends a short message without your music. Both tests and queries may incur charges. JustMusic displays input, output and total token counts when the provider reports them.
+
+### Key storage and troubleshooting
+
+Your browser stores the encrypted record in localStorage for the current local address and port. JustMusic uses 256-bit AES-GCM and PBKDF2-SHA256 with 600,000 iterations. Existing records still work with their original passwords.
+
+The registration form handles your key as you type it. To unlock it, the browser sends the encrypted record and the password protected by the server’s temporary public key. Only Node.js decrypts the record and adds authorization to provider requests. The browser keeps a session identifier in memory. Lock the key in **Preferencias** when finished. Sessions expire after 30 minutes of inactivity or when Node.js restarts. If you forget your password, delete the configuration and register the key again.
+
+Use localhost on a trusted computer and browser. Keep the server private. Malicious extensions or scripts could capture form data or use an active session. Keep secrets out of the repository. A static deployment without Node.js supports only the assistant demo.
+
+- **401** — Check your key and project access.
+- **404** — Check the model identifier and endpoint URL.
+- **429** — Check your quota and rate limits.
+
+Keep your key private and avoid screenshots of the registration form.
+
+To allow another Chat Completions provider with Bearer authentication, set `JUSTMUSIC_AI_ENDPOINTS` before starting Vite. Supply a comma-separated list of complete, trusted HTTPS endpoints. On macOS use `export JUSTMUSIC_AI_ENDPOINTS="https://provider.example/v1/chat/completions"`. In PowerShell use `$env:JUSTMUSIC_AI_ENDPOINTS="https://provider.example/v1/chat/completions"`. Replace the example with the real endpoint and use a key issued for that provider.
+
+### Ask about a track
+
+In playback mode, hover near the bottom center to show the prompt bar. Moving away hides it while preserving the draft and results. It stays open while you type. On touchscreens, tap **Preguntar a la IA** (Ask AI) and use × to hide the bar. The sparkles icon next to settings also opens the assistant while playback is paused. Choose a suggestion or type a question and press Enter. Playback controls stay visible. Escape closes the panel.
+
+When you submit a question, Node.js sends it to your configured provider along with the title (possibly derived from the filename), artist, album, year, genre and available songwriting credits. Audio and file paths stay local. Provider charges and retention policies may apply. Responses may contain errors. Switching tracks cancels the pending request.
+
+**Saved clouds.** Return to the track in playback mode to restore its latest nodes and sources from IndexedDB in the same browser and local address. This works with the key locked and uses zero tokens. External images may reload. Results are stored locally without encryption. The saved record excludes your question, key and diagnostic output. Demo results are stored separately. The folder, path and file size identify the track.
+
+**Ocultar nodos** (Hide nodes) keeps the saved copy. The trash button deletes that track's cloud. A new query replaces the cloud when it returns new recommendations. Cancellations, errors and empty recommendations preserve the previous cloud. The limit in Preferences applies to new queries. Clearing site data removes all clouds.
+
+The model returns JSON in the following format.
+
+```json
+{"results":[{"id":"a","type":"película","affinity":92,"parentAffinity":null,"image":"https://…","text":"Descripción breve","url":"https://…","youtubeUrl":null,"related":[],"children":[]}]}
+```
+
+By default, JustMusic shows the two valid results with the highest estimated affinity to the track. Choose 1–20 top-level results in **Preferencias**. Click a node to open its link in a new tab. On small screens, swipe through suggestions horizontally. External image hosts may receive your IP address. A local illustration for the content type appears if the image is missing or fails to load. Check links before opening them.
+
+### Try the demo without an API key
+
+Select a track, enable **Preferencias → Modo demo local** and click **Probar sugerencias**. Choose a suggestion and click **Enviar** (Send). Each category has four fictional examples with local illustrations and detail pages. The result limit still applies. Examples are fixed regardless of the track. The browser remembers demo mode. Turn it off in Preferences to use your provider again.
+
+### Explore connections
+
+**Contenidos relacionados** (Related content) prioritizes films, series, books and then other content. The limit applies only to top-level results. Choose four results to see all four demo categories.
+
+Under **Preferencias → Velocidad de giro de la nube**, choose 72, 36 or 18 seconds per rotation. The default is 36 seconds. Your browser remembers the setting. Drag anywhere on the cloud horizontally or vertically to rotate it in 3D. Use the controls below it to pause automatic rotation or rotate in steps.
+
+Desktop layouts show secondary levels as small tags. On narrow screens, use the connections button to reveal them. It opens a chain from level 1 through level 4 when available. Click **Resultados** to return. Solid lines show the hierarchy. Dotted lines connect results the provider identifies as related. Each node can have one successor in `children` and reference other IDs in `related`. All levels are requested together. Rotating and exploring require no further calls.
+
+The model estimates affinity to the track (`affinity`) and to the previous node in each branch (`parentAffinity`). A score of 100 means a documented direct connection, 50 indicates thematic similarity and 0 means no connection. These scores are approximate. Unscored results keep their relative order. Higher scores tend to bring nodes closer to the cover, though perspective and available space also affect distance.
+
+Hover over a tag to highlight its connections. **Reorganizar nodos** rearranges the cloud. **Ocultar nodos** hides it temporarily. The eye icon on the prompt bar brings it back. **Limpiar nodos** clears saved results. None of these actions sends another query.
+
+The activity bar distinguishes waiting from processing. **Cancelar consulta** cancels the local request. Your provider may already have started processing it and may charge for it.
+
+### Links, web search and diagnostics
+
+At any level, the red **YouTube** button opens the video recommended in `youtubeUrl` in a new tab. The main link remains available. With web search enabled, the video ID must also appear in the sources. Normal mode checks the URL format, but the video may be incorrect or unavailable.
+
+If a valid HTTPS URL is missing, the node opens a title search on IMDb, Google Books, MusicBrainz, Apple Podcasts or Google. The site receives the search text when you open the link. If the model returns an empty list, JustMusic labels and displays suggested searches about the track. Direct links in normal mode come from the model and may fail.
+
+With OpenAI unlocked, choose **Preferencias → Modo de consulta** (Query mode).
+
+- **Normal** uses Chat Completions.
+- **Búsqueda web de OpenAI** uses Responses with web search.
+- **Híbrido** generates connections first, then makes a second request for sources, images and videos. If the first list is short, the search also looks for additional works backed by sources. Original suggestions remain available if sources are missing or the second request fails. If the first request suggests no works, the second searches directly for recommendations.
+
+**Tokens estimados por consulta** compares estimated input and output across modes for the selected limit. The range assumes a short question and one to four nodes per top-level result. Hybrid includes both requests. The demo uses zero tokens. Estimates exclude variable web content and reasoning tokens. Actual usage may fall outside the range. Check the provider's reported usage after each query.
+
+Both web modes require a model that supports Responses and web search. They may incur extra charges and share search terms with external services. Hybrid may take longer. **Probar conexión** tests Chat Completions only. JustMusic checks links to works and videos against sources. The interpretation can still be wrong. Click **Ver fuentes** to review the sources.
+
+The upper-left icon on each node identifies its connection to the track or previous node. Hover over the node or focus it to see the label. Types include soundtrack, inspiration, artistic influence, thematic or emotional similarity, cultural context, history and sonic similarity. A chain marks an unclassified connection. The percentage separately estimates affinity.
+
+Enable **Diagnóstico JSON** before submitting a query, then click **Ver JSON** to inspect up to 64,000 characters of the model response as text. Authorization headers are excluded. The response may contain personal data. Reloading resets web search and diagnostics to off.
+
+## Support the project
+
+If you enjoy listening to music with JustMusic, you can [make a voluntary contribution through PayPal](https://paypal.me/ramonmillanh) to support its development. You choose the amount.

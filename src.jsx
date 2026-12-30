@@ -2,7 +2,7 @@ import {demoDetail} from './demo.js'
 import {ListDialog,Playlists} from './Playlists.jsx'
 import {readLists,queue} from './playlists.js'
 import {Assistant} from './Assistant.jsx'
-import {Plus,Settings,Sparkles,Maximize2,Minimize2} from 'lucide-react'
+import {Plus,Settings,Sparkles,HeartHandshake,Maximize2,Minimize2} from 'lucide-react'
 import {Spectrum,useSpectrum} from './Spectrum.jsx'
 import {AlbumImage,coverURL,useImage} from './AlbumImage.jsx'
 import {readSession,saveSession,folderCover,isCover} from './session.js'
@@ -123,6 +123,7 @@ function Player() {
   const files = useRef(new Map())
   const selection = useRef(0)
   const [quality, setQuality] = useState('')
+  const [composers,setComposers] = useState()
   const [activeFile, setActiveFile] = useState(null)
   const catalogOnly = 'Solo se guardó el catálogo. Vuelve a abrir la carpeta para reproducir los archivos.'
   async function persist() {
@@ -233,7 +234,8 @@ function Player() {
     let cancelled = false
     let url
     const path = selectedPath.current
-    readSource(file).catch(()=>({quality:''})).then(async ({blob,quality})=>{
+    readSource(file).catch(()=>({quality:''})).then(async ({blob,quality,composers})=>{
+      if (!cancelled) setComposers(composers)
       if (!blob && !cancelled) blob = await folderCover(folder.current,files.current,path).catch(()=>null)
       if (!cancelled) setQuality(quality)
       if (!cancelled && blob) {
@@ -265,6 +267,7 @@ function Player() {
     if (loaded.current) URL.revokeObjectURL(loaded.current)
     loaded.current = null
     setQuality('')
+    setComposers(undefined)
     setActiveFile(null)
     select(i)
     seek(0)
@@ -411,6 +414,10 @@ function Player() {
     <header className={focused ? 'idle' : undefined}><strong><AudioLines/>JustMusic</strong>
       <input hidden type="file" multiple webkitdirectory="" ref={picker} onChange={open}/>
       <div className="assistant-tools">
+        <a className="donate" href="https://paypal.me/ramonmillanh" target="_blank" rel="noopener noreferrer"
+          title="Donar a JustMusic con PayPal" aria-label="Donar a JustMusic con PayPal en una pestaña nueva">
+          <HeartHandshake size={21} aria-hidden="true"/>
+        </a>
         <IconButton label="Preguntar sobre el tema" icon={Sparkles} disabled={!track} onClick={()=>setView('ask')}/>
         <IconButton label="Preferencias" icon={Settings} onClick={()=>setView('preferences')}/>
       </div>
@@ -477,7 +484,7 @@ function Player() {
             index,playing,browseTo,add}} onSong={onSong}/>}
       </section>
     </main>
-    <Assistant {...{view,setView,track,cloud}}/>
+    <Assistant {...{view,setView,cloud,root}} track={track && composers ? {...track,composers} : track}/>
     {request && lists && <ListDialog {...{request,lists,update,selectList}} close={()=>ask(null)}/>}
   </>
 }

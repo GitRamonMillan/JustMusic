@@ -20,11 +20,12 @@ test('migra la versión anterior sin conservar el audio', async ()=>{
 })
 
 test('guarda solo datos del catálogo y la referencia de carpeta', async ()=>{
-  await saveLibrary([{...track,handle:{},cover:new Blob()}],{kind:'directory'})
+  await saveLibrary([{...track,composers:['Autora'],handle:{},cover:new Blob()}],{kind:'directory'})
   await saveLibrary([],null,()=>false)
   const saved = await restoreLibrary()
   assert.equal(saved.directory.kind,'directory')
   assert.equal(saved.tracks[0].title,'Uno')
+  assert.deepEqual(saved.tracks[0].composers,['Autora'])
   for (const key of ['file','cover','handle']) assert.ok(!(key in saved.tracks[0]))
 })
 
@@ -57,4 +58,28 @@ test('un error de acceso no modifica la biblioteca anterior',async()=>{
   assert.equal(previous.length,1)
   const empty = await reconcile([],previous)
   assert.equal(empty.removed,1)
+})
+
+test('conserva la última nube por tema sin almacenar credenciales ni diagnóstico', async ()=>{
+  const {cloudKey,saveCloud,restoreCloud,clearCloud}=await import('./library.js')
+  const key=cloudKey('Música/',track,false)
+  const other=cloudKey('Música/',{...track,path:'B/dos.wav'},false)
+  const demo=cloudKey('Música/',track,true)
+  const results=[{title:'Obra',children:[{title:'Hijo'}],related:['b']}]
+  const sources=['https://example.org/obra']
+  await saveCloud(key,{results,sources,session:'privado',diagnostic:'privado',question:'privado'})
+  await saveLibrary([track],null)
+  assert.deepEqual(await restoreCloud(key),{results,sources})
+  assert.equal(await restoreCloud(demo),undefined)
+  assert.equal(await restoreCloud(other),undefined)
+  assert.equal(await restoreCloud(cloudKey('Otra/',track,false)),undefined)
+  await saveCloud(other,{results})
+  await saveCloud(key,{results:[{title:'Nuevo'}]})
+  await saveCloud(key,{results:[{fallback:true}]})
+  await saveCloud(key,{results:[]})
+  assert.equal((await restoreCloud(key)).results[0].title,'Nuevo')
+  await clearCloud(key)
+  assert.equal(await restoreCloud(key),undefined)
+  assert.deepEqual((await restoreCloud(other)).results,results)
+  assert.equal((await restoreLibrary()).tracks[0].title,track.title)
 })

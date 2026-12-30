@@ -22,6 +22,7 @@ export async function readTrack(track) {
       disc:common.disk?.no,
       genre:common.genre?.join(', '),
       year:common.year,
+      composers:common.composers,
       seconds:Number.isFinite(format.duration) ? format.duration : null
     }
   } catch {
@@ -44,5 +45,5 @@ export async function readSource(file) {
   const {common,format} = await parseBlob(file)
   const picture = common.picture?.find(p=>p.type==='Cover (front)') || common.picture?.[0]
   const blob = picture && new Blob([picture.data], {type:picture.format})
-  return {blob,quality:sourceQuality(format)}
+  return {blob,quality:sourceQuality(format),composers:common.composers}
 }
