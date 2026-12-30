@@ -1,5 +1,5 @@
 import React,{useState,useRef,useEffect} from 'react'
-import {Plus,ArrowUp,ArrowDown,X,Trash2,Pencil,Play,Pause,ListMusic} from 'lucide-react'
+import {Plus,ArrowUp,ArrowDown,X,Trash2,Pencil,Play,Pause,ListMusic,ChevronDown,Check} from 'lucide-react'
 import {trackTitle} from './catalog.js'
 import {rename,editPaths,saveLists} from './playlists.js'
 
@@ -50,6 +50,53 @@ export function ListDialog({request,close,lists,update,selectList}) {
   </dialog>
 }
 
+function PlaylistPicker({lists,list,selectList}) {
+  const [open,setOpen] = useState(false)
+  const root = useRef()
+  const trigger = useRef()
+  const options = useRef()
+  useEffect(()=>{
+    if (!open) return
+    options.current.querySelector('[aria-current=true]')?.focus()
+    function outside(e) {
+      if (!root.current?.contains(e.target)) setOpen(false)
+    }
+    document.addEventListener('pointerdown',outside)
+    return ()=>document.removeEventListener('pointerdown',outside)
+  },[open])
+  function close() {
+    setOpen(false)
+    trigger.current.focus()
+  }
+  function navigate(e) {
+    if (e.key==='Escape' && open) return close()
+    if (!['ArrowDown','ArrowUp','Home','End'].includes(e.key)) return
+    e.preventDefault()
+    if (!open) return setOpen(true)
+    const items = Array.from(options.current.children)
+    const i = items.indexOf(e.target)
+    const next = e.key==='Home' ? 0 : e.key==='End' ? items.length-1 :
+      (i+(e.key==='ArrowDown'?1:-1)+items.length)%items.length
+    items[next].focus()
+  }
+  const count = l=>l.paths.length+(l.paths.length===1?' tema':' temas')
+  return <div className="playlist-picker" ref={root} onKeyDown={navigate}
+    onBlur={e=>{if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false)}}>
+    <button ref={trigger} className="picker-toggle" aria-expanded={open}
+      aria-label={'Lista de reproducción · '+list.name+' · '+count(list)} onClick={()=>setOpen(!open)}>
+      <ListMusic size={21}/>
+      <span title={list.name}>{list.name}<small>{count(list)}</small></span>
+      <ChevronDown size={18}/>
+    </button>
+    {open && <div className="picker-options" ref={options} role="group" aria-label="Mis listas">
+      {lists.map(l=><button key={l.id} aria-current={l===list} onClick={()=>{selectList(l.id);close()}}>
+        <span title={l.name}>{l.name}</span><small>{count(l)}</small>
+        {l===list && <Check size={17}/>}
+      </button>)}
+    </div>}
+  </div>
+}
+
 export const Playlists = React.memo(function Playlists({lists,list,selectList,ask,indices,tracks,index,playing,active,onSong,update}) {
   const [error,setError] = useState('')
   function edit(path,action) {
@@ -61,15 +108,13 @@ export const Playlists = React.memo(function Playlists({lists,list,selectList,as
     } catch { setError('No se pudo guardar el cambio en este navegador.') }
   }
   return <>
-    <div className="actions">
+    <div className="actions playlist-tools">
       {list && <>
-        <select aria-label="Lista de reproducción" value={list.id} onChange={e=>selectList(e.target.value)}>
-          {lists.map(l=><option key={l.id} value={l.id}>{l.name} ({l.paths.length})</option>)}
-        </select>
+        <PlaylistPicker {...{lists,list,selectList}}/>
         <button title="Renombrar lista" onClick={()=>ask({list})}><Pencil size={17}/></button>
         <button title="Eliminar lista" onClick={()=>ask({list,remove:true})}><Trash2 size={17}/></button>
       </>}
-      <button onClick={()=>ask({})}><Plus size={17}/>Nueva lista</button>
+      <button className="folder" onClick={()=>ask({})}><Plus size={17}/>Nueva lista</button>
     </div>
     {error && <p role="alert">{error}</p>}
     {!list?.paths.length ? <div className="empty">

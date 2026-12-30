@@ -193,8 +193,7 @@ main.idle .quality {margin-top:6px}
 
 .actions,.song{display:flex;align-items:center;gap:4px;min-width:0}
 .actions{flex-wrap:wrap;margin:8px 0}
-.actions select,dialog input{font:inherit;color:inherit;padding:9px;background:white;border:1px solid var(--line);border-radius:10px;min-width:0;flex:1;max-width:100%}
-.actions select{flex-basis:130px}
+dialog input{font:inherit;color:inherit;padding:9px;background:white;border:1px solid var(--line);border-radius:10px;min-width:0;flex:1;max-width:100%}
 .views{margin:0 0 12px}
 .views [aria-pressed=true]{background:#ffe7db;color:#a93819}
 .now{margin-left:auto;overflow-wrap:anywhere;color:#a93819}
@@ -209,3 +208,22 @@ dialog .actions{justify-content:flex-end;margin:16px 0 0}
 .choices{max-height:35vh;overflow:auto}
 .choices button{width:100%;justify-content:flex-start;text-align:left}
 .choices svg{flex:none}
+
+.playlist-tools{gap:6px;margin:10px 0 16px}
+.playlist-tools .folder{padding:11px 16px;margin-left:auto}
+.playlist-picker{position:relative;flex:1 1 220px;min-width:0;margin-right:6px}
+.playlist-picker button{width:100%;text-align:left;justify-content:flex-start;gap:12px}
+.playlist-picker span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.playlist-picker small{display:block;font-weight:400;font-size:13px}
+.playlist-picker svg{flex:none}
+.picker-toggle,.picker-options{background:#fffefa;border:1px solid var(--line);border-radius:16px}
+.picker-toggle{padding:10px 15px 10px 10px;font-size:16px}
+.picker-toggle svg:first-child{background:#ffe7db;color:#b53a1b;padding:9px;width:40px;height:40px;border-radius:12px}
+.picker-toggle[aria-expanded=true],.picker-toggle:hover:enabled{border-color:var(--accent);background:#fffefa}
+.picker-toggle[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+.picker-options{position:absolute;top:calc(100% + 6px);width:100%;z-index:3;padding:6px;box-shadow:0 12px 32px #35291e22;max-height:min(36dvh,300px);overflow:auto}
+.picker-options button{padding:12px}
+.picker-options button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media(max-width:900px){
+  .playlist-picker{flex-basis:100%;margin:0 0 4px}
+}
