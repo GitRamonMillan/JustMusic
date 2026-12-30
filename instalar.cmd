@@ -7,7 +7,7 @@ if errorlevel 1 (
     winget install --exact --id OpenJS.NodeJS.LTS --source winget || goto falta
     set "PATH=%ProgramFiles%\nodejs;%PATH%"
 )
-node.exe -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(Number(!((a===20 && b>=19)||(a===22 && b>=12)||a>22)))" || goto falta
+node.exe verificar-node.cjs || goto falta
 where npm.cmd >nul 2>&1 || goto falta
 call npm.cmd ci --include=dev --no-audit --no-fund || goto error
 call iniciar.cmd

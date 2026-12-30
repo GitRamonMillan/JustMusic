@@ -1,6 +1,8 @@
+import {demoDetail} from './demo.js'
 import {ListDialog,Playlists} from './Playlists.jsx'
 import {readLists,queue} from './playlists.js'
-import {Plus} from 'lucide-react'
+import {Assistant} from './Assistant.jsx'
+import {Plus,Settings,Sparkles,Maximize2,Minimize2} from 'lucide-react'
 import {Spectrum,useSpectrum} from './Spectrum.jsx'
 import {AlbumImage,coverURL,useImage} from './AlbumImage.jsx'
 import {readSession,saveSession,folderCover,isCover} from './session.js'
@@ -18,28 +20,6 @@ function time(seconds) {
 function IconButton({label, icon:Icon, ...props}) {
   return <button title={label} aria-label={label} {...props}><Icon size={21}/></button>
 }
-function useIdlePlayer(playing) {
-  const [idle, setIdle] = useState(false)
-  useEffect(()=>{
-    let timer
-    function wake() {
-      clearTimeout(timer)
-      setIdle(false)
-      if (playing) timer = setTimeout(()=>setIdle(true), 10000)
-    }
-    // Keep the centered view through brief pauses between tracks.
-    if (playing) timer = setTimeout(()=>setIdle(true), 10000)
-    else timer = setTimeout(()=>setIdle(false), 750)
-    const events = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchmove']
-    for (const event of events) window.addEventListener(event, wake, {passive:true})
-    return ()=>{
-      clearTimeout(timer)
-      for (const event of events) window.removeEventListener(event, wake)
-    }
-  }, [playing])
-  return idle
-}
-
 function LibraryGroup({open,children}) {
   const [expanded,setExpanded] = useState(open)
   return <details open={open} onToggle={event=>setExpanded(event.currentTarget.open)}>
@@ -108,19 +88,21 @@ function Player() {
   const [activeId,setActive] = useState()
   const [showLists,show] = useState(false)
   const [request,ask] = useState(null)
-  const idle = useIdlePlayer(playing && !request) && !request
+  const [view,setView] = useState(null)
+  const cloud = useRef(null)
+  const focused = view==='focus' || view==='ask' || view==='player-settings'
   const panel = useRef(null)
-  const previousIdle = useRef(idle)
+  const previousMode = useRef(focused)
   useLayoutEffect(()=>{
-    if (previousIdle.current === idle) return
-    previousIdle.current = idle
+    if (previousMode.current === focused) return
+    previousMode.current = focused
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const animation = panel.current.animate([
       {opacity:0, transform:'translateY(12px) scale(.98)'},
       {opacity:1, transform:'none'}
-    ], {duration:idle ? 500 : 320, easing:'ease-out'})
+    ], {duration:focused ? 500 : 320, easing:'ease-out'})
     return ()=>animation.cancel()
-  }, [idle])
+  }, [focused])
   const [position, seek] = useState(0)
   const [duration, setDuration] = useState(0)
   const [query, search] = useState('')
@@ -426,11 +408,15 @@ function Player() {
       onDurationChange={e=>setDuration(Number.isFinite(e.target.duration)?e.target.duration:0)}
       onError={()=>warn('El navegador no puede leer esta pista. Prueba con otra.')}
       onEnded={()=>{setPlaying(false); if(random || positionInList<order.length-1) next()}}/>
-    <header className={idle ? 'idle' : undefined}><strong><AudioLines/>JustMusic</strong>
+    <header className={focused ? 'idle' : undefined}><strong><AudioLines/>JustMusic</strong>
       <input hidden type="file" multiple webkitdirectory="" ref={picker} onChange={open}/>
+      <div className="assistant-tools">
+        <IconButton label="Preguntar sobre el tema" icon={Sparkles} disabled={!track} onClick={()=>setView('ask')}/>
+        <IconButton label="Preferencias" icon={Settings} onClick={()=>setView('preferences')}/>
+      </div>
       <button className="folder" disabled={busy} onClick={choose}><FolderOpen size={18}/>{track?'Cambiar carpeta':'Abrir carpeta'}</button>
     </header>
-    <main className={idle ? 'idle' : undefined}>
+    <main data-assist={focused} className={focused ? 'idle' : undefined}>
       <div className="backdrop" aria-hidden="true">
         {playerImage && <img src={playerImage} alt=""/>}
       </div>
@@ -439,6 +425,7 @@ function Player() {
           {playerImage ? <img src={playerImage} alt="" onError={()=>setCover(null)}/> : <div className={'disc '+(playing?'spin':'')}><div className="label"/></div>}
           {playing && <Spectrum analyser={spectrum.analyser}/>}
         </div>
+        <div ref={cloud} className="cloud"/>
         <h2 title={track?.path}>{track ? trackTitle(track) : 'Sin reproducción'}</h2>
         <p>{track?.artist || 'Elige una carpeta para comenzar'}</p>
         {track && <p className="details">{[track.album,track.year,track.genre].filter(Boolean).join(' · ')}</p>}
@@ -457,6 +444,9 @@ function Player() {
           <IconButton label={muted?'Activar sonido':'Silenciar'} icon={muted || !volume?VolumeX:Volume2} onClick={()=>mute(!muted)}/>
           <input type="range" aria-label="Volumen" min="0" max="1" step=".01" value={muted?0:volume}
             onChange={e=>{adjust(+e.target.value);audio.current.volume=+e.target.value;mute(false)}}/>
+          <IconButton label={focused?'Salir del modo de reproducción':'Activar modo de reproducción'}
+            icon={focused?Minimize2:Maximize2} aria-pressed={focused} disabled={!track && !focused}
+            onClick={()=>setView(focused?null:'focus')}/>
         </div>
       </section>
       <section className="library">
@@ -487,7 +477,15 @@ function Player() {
             index,playing,browseTo,add}} onSong={onSong}/>}
       </section>
     </main>
+    <Assistant {...{view,setView,track,cloud}}/>
     {request && lists && <ListDialog {...{request,lists,update,selectList}} close={()=>ask(null)}/>}
   </>
 }
-createRoot(document.getElementById('root')).render(<Player/>)
+const detail = demoDetail(new URLSearchParams(location.search).get('demo'))
+createRoot(document.getElementById('root')).render(detail ?
+  <article className="demo-detail">
+    <img src={detail.image} alt="" width="112" height="112"/>
+    <small>JustMusic · Demo local · Contenido ficticio</small>
+    <h1>{detail.prompt}</h1>
+    <p>{detail.text}</p>
+  </article> : <Player/>)

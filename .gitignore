@@ -7,3 +7,14 @@ caratulas/
 .env.*
 !.env.example
 *.log
+
+# Configuración privada, credenciales y copias locales
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.local
+credentials*.json
+secrets*.json
+*.har
