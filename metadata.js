@@ -23,11 +23,16 @@ export async function readTrack(track) {
       genre:common.genre?.join(', '),
       year:common.year,
       composers:common.composers,
+      encoding:audioInfo(format),
       seconds:Number.isFinite(format.duration) ? format.duration : null
     }
   } catch {
     return track
   }
+}
+
+export function audioInfo({codec,container,lossless,bitsPerSample,sampleRate,bitrate}) {
+  return {codec,container,lossless,bitsPerSample,sampleRate,bitrate}
 }
 
 export function sourceQuality(format) {

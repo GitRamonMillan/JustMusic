@@ -47,12 +47,12 @@ export function clearCloud(key) {
   return record(key,null)
 }
 
-export function restoreLibrary() {
-  return record('active')
+export async function restoreLibrary() {
+  return (await record('multi-v1')) ?? record('active')
 }
 
-function metadata({title,artist,album,albumArtist,number,disc,genre,year,composers,seconds,name,path,size,lastModified}) {
-  return {title,artist,album,albumArtist,number,disc,genre,year,composers,seconds,name,path,size,lastModified}
+function metadata({title,artist,album,albumArtist,number,disc,genre,year,composers,encoding,seconds,name,path,size,lastModified}) {
+  return {title,artist,album,albumArtist,number,disc,genre,year,composers,encoding,seconds,name,path,size,lastModified}
 }
 
 export async function saveLibrary(tracks,directory,current=()=>true) {
@@ -85,7 +85,7 @@ export async function resolveFile(directory,path) {
   return handle.getFile()
 }
 
-export async function reconcile(entries,previous,getFile,parse,progress) {
+export async function reconcile(entries,previous,getFile,parse,progress,refresh) {
   const cached = new Map(previous.map(t=>[t.path,t]))
   const tracks = []
   let added = 0, updated = 0
@@ -95,7 +95,13 @@ export async function reconcile(entries,previous,getFile,parse,progress) {
       cached.delete(entry.path)
       const file = await getFile(entry)
       const {size,lastModified} = file
-      if (old && old.size===size && old.lastModified===lastModified) return old
+      if (old && old.size===size && old.lastModified===lastModified) {
+        if (refresh && old.encoding===undefined) {
+          const {encoding}=await parse(entry,file)
+          return {...old,encoding:encoding??null}
+        }
+        return old
+      }
       if (old) updated++
       else added++
       const {file:source,...info} = await parse(entry,file)
@@ -105,4 +111,52 @@ export async function reconcile(entries,previous,getFile,parse,progress) {
     progress?.(tracks.length)
   }
   return {tracks,added,updated,removed:cached.size}
+}
+
+// A stable prefix keeps existing playlist and cloud keys for the first folder.
+export function unpackLibrary(saved) {
+  if (saved.sources) return saved
+  if (saved.directory) {
+    const name=saved.directory.name
+    return {sources:[{id:name,name,directory:saved.directory}],
+      tracks:saved.tracks.map(t=>({...t,path:name+'/'+t.path}))}
+  }
+  const names=new Set(saved.tracks.map(t=>t.path.split('/')[0]))
+  return {sources:Array.from(names,name=>({id:name,name})),tracks:saved.tracks}
+}
+
+export async function saveSources(tracks,sources) {
+  const data={tracks:tracks.map(metadata),sources:sources.map(({id,name,directory})=>directory ? {id,name,directory} : {id,name})}
+  try { await record('multi-v1',data) }
+  catch (error) {
+    if (error.name!=='DataCloneError') throw error
+    await record('multi-v1',{...data,sources:data.sources.map(({id,name})=>({id,name}))})
+    return false
+  }
+  return true
+}
+
+export function sourceId(sources,name) {
+  let id=name
+  for(let i=2;sources.some(s=>s.id===id);i++) id=name+' ('+i+')'
+  return id
+}
+
+export function locate(sources,path) {
+  const split=path.indexOf('/')
+  const source=sources.find(s=>s.id===path.slice(0,split))
+  return {source,relative:path.slice(split+1)}
+}
+
+export async function scanSource(source,previous,parse,progress) {
+  const {id,directory,files}=source
+  const entries=directory ? await collect(directory) :
+    Array.from(files,([path,file])=>({path,name:file.name})).filter(entry=>supported(entry.name))
+  entries.sort((a,b)=>a.path.localeCompare(b.path,'es',{numeric:true}))
+  const prefix=id+'/'
+  const result=await reconcile(entries.map(e=>({...e,path:prefix+e.path})),
+    previous.filter(t=>t.path.startsWith(prefix)),
+    e=>directory ? e.handle.getFile() : files.get(e.path.slice(prefix.length)),
+    parse,n=>progress(n,entries.length),true)
+  return {...result,tracks:[...previous.filter(t=>!t.path.startsWith(prefix)),...result.tracks]}
 }
