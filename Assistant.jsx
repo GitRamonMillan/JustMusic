@@ -4,9 +4,41 @@ import {Orbit} from './Orbit.jsx'
 import {demoResults,prompts} from './demo.js'
 import {createPortal} from 'react-dom'
 import React,{useState,useEffect,useRef} from 'react'
-import {Settings,Send,X,Sparkles,Eye} from 'lucide-react'
-import {apiKey,storageKey,seal,endpoint,resultLimit,resultOptions,estimateTokens} from './assistant.js'
+import {Settings,Send,X,Sparkles,Eye,ArrowUp,ArrowDown} from 'lucide-react'
+import {apiKey,storageKey,seal,endpoint,resultLimit,resultOptions,estimateTokens,sourceTypes,validSourceOrder} from './assistant.js'
 import {trackTitle} from './catalog.js'
+
+const priorityKey='JustMusic.sourcePriority'
+function readPriority() {
+  try {
+    const saved=JSON.parse(localStorage.getItem(priorityKey))
+    if (validSourceOrder(saved?.order)) return {enabled:saved.enabled===true,order:saved.order}
+  } catch {}
+  return {enabled:false,order:Object.keys(sourceTypes)}
+}
+
+function SourcePriority({value,onChange,active}) {
+  const {enabled,order}=value
+  function move(index,step) {
+    const next=order.slice()
+    next.splice(index+step,0,next.splice(index,1)[0])
+    onChange({enabled,order:next})
+  }
+  return <div className="source-priority">
+    <label className="demo-choice"><input type="checkbox" checked={enabled}
+      onChange={e=>onChange({enabled:e.target.checked,order})}/>Priorizar fuentes</label>
+    {!active && <small>Puedes guardar el orden ahora. Para aplicarlo, desactiva la demo, desbloquea OpenAI y elige Búsqueda web de OpenAI o Híbrido en Modo de consulta.</small>}
+    {enabled && <>
+      <ol>{order.map((key,i)=><li key={key}>
+        <span>{i+1}. {sourceTypes[key]}</span>
+        <button type="button" aria-label={'Subir '+sourceTypes[key]} disabled={!i} onClick={()=>move(i,-1)}><ArrowUp size={15}/></button>
+        <button type="button" aria-label={'Bajar '+sourceTypes[key]} disabled={i===order.length-1} onClick={()=>move(i,1)}><ArrowDown size={15}/></button>
+      </li>)}</ol>
+      <small>El orden orienta la selección de fuentes. OpenAI no permite elegir OAI-SearchBot ni otros motores. Las fuentes directas son páginas originales de la obra o sus creadores.</small>
+      <button type="button" onClick={()=>onChange({enabled,order:Object.keys(sourceTypes)})}>Restablecer orden</button>
+    </>}
+  </div>
+}
 
 function TokenEstimate({mode,limit,openai}) {
   const modes=openai ? [['normal','Normal'],['web','Web'],['hybrid','Híbrido']] : [['normal','Normal']]
@@ -250,7 +282,7 @@ function Question({cacheKey,track,config,settings,close,cloud,preferences,expire
       } else {
         const {artist,album,year,genre,composers}=track
         data=await localAI('ask',{session:config.session,track:{title,artist,album,year,genre,composers},
-          question:text.trim(),limit:config.limit,debug:config.debug,web:config.web,hybrid:config.hybrid},request.signal)
+          question:text.trim(),limit:config.limit,debug:config.debug,web:config.web,hybrid:config.hybrid,sourceOrder:config.sourceOrder},request.signal)
         await processing()
       }
       request.signal.throwIfAborted()
@@ -315,6 +347,11 @@ export function Assistant({view,setView,track,cloud,root}) {
   },[config])
   const [debug,setDebug] = useState(false)
   const [mode,setMode] = useState('normal')
+  const [priority,setPriority]=useState(readPriority)
+  function updatePriority(value) {
+    setPriority(value)
+    try { localStorage.setItem(priorityKey,JSON.stringify(value)) } catch {}
+  }
   const hybrid=mode==='hybrid' && config?.url==='https://api.openai.com/v1/chat/completions'
   const web=mode!=='normal' && config?.url==='https://api.openai.com/v1/chat/completions'
   const [demo,setDemo] = useState(()=>{
@@ -386,6 +423,7 @@ export function Assistant({view,setView,track,cloud,root}) {
         try { localStorage.setItem('JustMusic.limit',String(n)) } catch {}
       }}>{resultOptions.map(n=><option key={n}>{n}</option>)}</select>
     </label>
+    <SourcePriority value={priority} onChange={updatePriority} active={web && !demo}/>
     {demo ? <>
       <p>0 tokens · Respuestas ficticias para las cuatro sugerencias. No se envían consultas ni se usa tu clave.</p>
       <button className="folder" onClick={()=>setView(track?'ask':null)}>{track?'Probar sugerencias':'Listo'}</button>
@@ -409,7 +447,7 @@ export function Assistant({view,setView,track,cloud,root}) {
     </>}
     </>}
     <div hidden={preferences || collapsed}>
-      <Question expired={()=>setConfig(null)} key={cacheKey} cacheKey={cacheKey} {...{track,cloud,preferences}} close={()=>setView('focus')} config={{...config,limit,demo,seconds,debug,web,hybrid}} settings={()=>setView('player-settings')}/>
+      <Question expired={()=>setConfig(null)} key={cacheKey} cacheKey={cacheKey} {...{track,cloud,preferences}} close={()=>setView('focus')} config={{...config,limit,demo,seconds,debug,web,hybrid,sourceOrder:web && priority.enabled ? priority.order : undefined}} settings={()=>setView('player-settings')}/>
     </div>
   </aside>
 }

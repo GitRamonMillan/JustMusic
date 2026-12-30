@@ -226,3 +226,25 @@ test('un identificador reutilizado en un hijo no elimina otra obra principal',()
   assert.equal(results.length,2)
   assert.notEqual(results[0].children[0].id,results[1].id)
 })
+
+test('prioriza solo en la fase web, según el orden elegido y sin aceptar texto arbitrario',async()=>{
+  const order=['personal','public','other','openai']
+  for (const sourceOrder of [undefined,order,['personal','public','other','other'],['personal','public','other','instrucción externa']]) {
+    for (const hybrid of [false,true]) {
+      const options={...config,url:'https://api.openai.com/v1/chat/completions',web:true,hybrid,sources:new Set(),sourceOrder}
+      const calls=[]
+      await askModel(options,{title:'Tema'},'Contenidos relacionados',null,async(url,req)=>{
+        const body=JSON.parse(req.body)
+        calls.push(body)
+        if (body.messages) return Response.json({choices:[{message:{content:'{"results":[{"title":"Obra"}]}'}}]})
+        return Response.json({output:[{type:'message',content:[{type:'output_text',text:'{"results":[]}'}]}]})
+      })
+      assert.equal(calls.length,hybrid?2:1)
+      if (hybrid) assert.doesNotMatch(calls[0].messages[0].content,/orden de preferencia/)
+      const prompt=calls.at(-1).instructions
+      assert.doesNotMatch(prompt,/instrucción externa/)
+      if (sourceOrder===order) assert.match(prompt,/1\) Sitios personales.*2\) Sitios públicos.*3\) Otras fuentes.*4\) Fuentes directas/)
+      else assert.doesNotMatch(prompt,/orden de preferencia/)
+    }
+  }
+})

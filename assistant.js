@@ -169,12 +169,32 @@ export async function providerError(response) {
   return prefix+'Comprueba la configuración del proveedor.'
 }
 
+export const sourceTypes = {
+  openai:'Fuentes directas de la búsqueda de OpenAI',
+  public:'Sitios públicos de instituciones, medios y archivos',
+  personal:'Sitios personales y blogs de autor',
+  other:'Otras fuentes y referencias de buscadores'
+}
+
+export function validSourceOrder(order) {
+  const count=Object.keys(sourceTypes).length
+  return Array.isArray(order) && order.length===count && new Set(order).size===count &&
+    order.every(key=>typeof key==='string' && Object.hasOwn(sourceTypes,key))
+}
+
+function sourceInstructions(order) {
+  if (!validSourceOrder(order)) return ''
+  const priorities=order.map((key,i)=>(i+1)+') '+sourceTypes[key]).join('. ')
+  return ' Para elegir fuentes de relevancia y fiabilidad comparables, sigue este orden de preferencia. '+priorities+
+    '. Las fuentes directas son páginas originales de la obra o sus creadores devueltas por la búsqueda de OpenAI. Usa las demás si aportan información útil. Cita la página consultada y evita enlaces a listas de búsqueda. No atribuyas resultados a un rastreador ni a motores que no hayas usado.'
+}
+
 export async function completion(config,messages,signal,send=fetch,processing=()=>{},report=()=>{}) {
   const web=config.web===true && config.url==='https://api.openai.com/v1/chat/completions'
   const body=web ? {
     model:config.model,store:false,tools:[{type:'web_search'}],tool_choice:'required',
     include:['web_search_call.action.sources'],
-    instructions:messages[0].content+' Busca en la web. Usa como url de cada nodo el enlace exacto de su fuente consultada. En youtubeUrl incluye solo videos de las fuentes consultadas. No agregues citas fuera del JSON.',
+    instructions:messages[0].content+' Busca en la web. Usa como url de cada nodo el enlace exacto de su fuente consultada. En youtubeUrl incluye solo videos de las fuentes consultadas. No agregues citas fuera del JSON.'+sourceInstructions(config.sourceOrder),
     input:messages[1].content
   } : {model:config.model,messages}
   const response = await send(web?'https://api.openai.com/v1/responses':endpoint(config.url),{

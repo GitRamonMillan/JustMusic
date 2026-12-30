@@ -430,3 +430,10 @@ main.idle .player:has(.nodes) h2{margin-top:6px}
 .token-estimate small{margin-top:6px;font-size:12px}
 .token-estimate div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;padding:4px 6px;font-variant-numeric:tabular-nums}
 .token-estimate [aria-current=true]{border-radius:7px;background:#ffe2cf;color:#903114;font-weight:650}
+
+.source-priority{margin-top:12px;font-size:14px}
+.source-priority ol{list-style:none;margin:0 0 8px;padding:0}
+.source-priority li{display:flex;align-items:center;border-bottom:1px solid var(--line);padding:4px 0}
+.source-priority li span{flex:1}
+.source-priority small{display:block;line-height:1.4;color:#604f47}
+.source-priority>button{color:#963817;font-size:12px}

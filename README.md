@@ -160,6 +160,25 @@ Si falta una URL HTTPS válida, el nodo abre una búsqueda por título en IMDb, 
 
 Con OpenAI desbloqueado, elige **Preferencias → Modo de consulta**. **Normal** usa Chat Completions. **Búsqueda web de OpenAI** usa Responses con búsqueda. **Híbrido** primero genera asociaciones y luego busca fuentes, imágenes y videos en una segunda consulta. Si faltan resultados principales, la misma búsqueda intenta completar el límite con obras nuevas que tengan una fuente consultada. Conserva las sugerencias aunque falten fuentes o falle la segunda consulta. Si la primera no propone obras, la segunda busca recomendaciones directamente.
 
+### Prioridad de fuentes
+
+Abre **Preferencias** y activa **Priorizar fuentes**, justo debajo de **Resultados por consulta**. La opción está desactivada de forma predeterminada. Puedes configurarla incluso en la demo o con la clave bloqueada.
+
+El orden inicial es el siguiente.
+
+1. Páginas originales de la obra o de sus creadores encontradas por OpenAI.
+2. Sitios públicos de instituciones, medios y archivos.
+3. Sitios personales y blogs de autor.
+4. Otras fuentes y referencias de buscadores.
+
+Usa las flechas para mover una categoría o pulsa **Restablecer orden**. El navegador guarda tanto el orden como la activación de la opción.
+
+Para aplicar la prioridad, desactiva la demo, desbloquea OpenAI y elige **Búsqueda web de OpenAI** o **Híbrido** en **Modo de consulta**. La preferencia orienta la elección entre fuentes de relevancia y fiabilidad similares en búsquedas nuevas. Las nubes guardadas se conservan sin cambios.
+
+[OAI-SearchBot](https://developers.openai.com/api/docs/bots) es un rastreador. La API no identifica qué páginas encontró ni permite elegir motores externos.
+
+### Consumo y diagnóstico
+
 **Tokens estimados por consulta** compara los modos según el límite elegido. El rango aproxima la entrada y la salida para una pregunta breve con uno a cuatro nodos por resultado principal. Híbrido incluye ambas consultas. La demo consume cero tokens. Se excluyen los tokens variables de contenido web y razonamiento. El consumo real puede quedar fuera del rango. Al finalizar, consulta el consumo informado por el proveedor.
 
 Ambos modos web necesitan un modelo compatible con Responses y búsqueda web. Pueden generar cargos adicionales y compartir términos con servicios externos. El híbrido puede tardar más. **Probar conexión** solo verifica Chat Completions. Los enlaces a obras y videos se cotejan con las fuentes, lo cual no garantiza que la interpretación sea correcta. Consulta **Ver fuentes** para revisarlas.
@@ -355,6 +374,25 @@ With OpenAI unlocked, choose **Preferencias → Modo de consulta** (Query mode).
 - **Normal** uses Chat Completions.
 - **Búsqueda web de OpenAI** uses Responses with web search.
 - **Híbrido** generates connections first, then makes a second request for sources, images and videos. If the first list is short, the search also looks for additional works backed by sources. Original suggestions remain available if sources are missing or the second request fails. If the first request suggests no works, the second searches directly for recommendations.
+
+### Source priority
+
+Open **Preferencias** (Preferences) and enable **Priorizar fuentes** (Prioritize sources) just below **Resultados por consulta** (Results per query). This option is off by default. You can configure it in demo mode or while the key is locked.
+
+The default order is as follows.
+
+1. Original pages for a work or its creators found through OpenAI search.
+2. Public websites run by institutions, media outlets and archives.
+3. Personal websites and individual authors’ blogs.
+4. Other sources and search engine references.
+
+Use the arrows to move a category or click **Restablecer orden** (Reset order). Your browser remembers both the order and whether the option is enabled.
+
+To apply your preferences, turn off demo mode, unlock OpenAI and select **Búsqueda web de OpenAI** (Web) or **Híbrido** (Hybrid) under **Modo de consulta** (Query mode). The order guides new searches when sources are similarly relevant and reliable. Saved clouds remain unchanged.
+
+[OAI-SearchBot](https://developers.openai.com/api/docs/bots) is a crawler. The API does not identify which pages it discovered or let you choose external search engines.
+
+### Usage and diagnostics
 
 **Tokens estimados por consulta** compares estimated input and output across modes for the selected limit. The range assumes a short question and one to four nodes per top-level result. Hybrid includes both requests. The demo uses zero tokens. Estimates exclude variable web content and reasoning tokens. Actual usage may fall outside the range. Check the provider's reported usage after each query.
 

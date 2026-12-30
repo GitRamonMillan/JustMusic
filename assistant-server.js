@@ -43,7 +43,7 @@ export function assistantServer({send=fetch,extra=process.env.JUSTMUSIC_AI_ENDPO
         if (size>65536) return finish(413,{error:'La solicitud es demasiado grande.'})
         parts.push(part)
       }
-      const {action,record,wrapped,session,track,question,limit,model,web,hybrid,debug}=JSON.parse(Buffer.concat(parts).toString())
+      const {action,record,wrapped,session,track,question,limit,model,web,hybrid,sourceOrder,debug}=JSON.parse(Buffer.concat(parts).toString())
       const combined=action==='ask' && hybrid===true && web===true
       const signal=AbortSignal.any([abort.signal,AbortSignal.timeout(combined?150000:60000)])
       if (model!==undefined && (typeof model!=='string' || !model.trim() || model.length>256))
@@ -105,7 +105,7 @@ export function assistantServer({send=fetch,extra=process.env.JUSTMUSIC_AI_ENDPO
       const diagnose=debug===true ? text=>{
         diagnostic=text.replaceAll(apiKey(config.key),'[oculto]').slice(0,64000)
       } : undefined
-      const results=await askModel({...config,limit:resultLimit(limit),web:!!sources,hybrid:combined,warn:message=>{warning=message},sources,diagnose},track,question,signal,send,undefined,report)
+      const results=await askModel({...config,limit:resultLimit(limit),web:!!sources,hybrid:combined,sourceOrder,warn:message=>{warning=message},sources,diagnose},track,question,signal,send,undefined,report)
       return finish(200,{results,usage,diagnostic,warning,sources:sources?[...sources].slice(0,30):undefined})
     } catch (error) {
       const safe=/^(Pega la clave API completa|El proveedor respondió con HTTP|Respuesta incompatible|El modelo no devolvió|No hay resultados con enlaces)/.test(error.message)
