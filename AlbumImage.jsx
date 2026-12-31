@@ -1,3 +1,4 @@
+import {useLanguage} from './Language.jsx'
 import React,{useEffect,useRef,useState} from 'react'
 import {ImagePlus} from 'lucide-react'
 
@@ -39,6 +40,7 @@ async function convert(file) {
 }
 
 export function AlbumImage({artist,album,url,src,onSaved}) {
+  const {tr}=useLanguage()
   const picker = useRef()
   const [message,status] = useState('')
   const [busy,setBusy] = useState(false)
@@ -58,9 +60,9 @@ export function AlbumImage({artist,album,url,src,onSaved}) {
     finally { setBusy(false) }
   }
   return <div className="album-edit">
-    {src && <img src={src} alt="Carátula personalizada"/>}
-    <div><b>{album}</b><small>{artist}</small>{message && <p role="status">{message}</p>}</div>
+    {src && <img src={src} alt={tr('Carátula personalizada')}/>}
+    <div><b>{album}</b><small>{artist}</small>{message && <p role="status">{tr(message)}</p>}</div>
     <input ref={picker} hidden type="file" accept="image/png,image/jpeg,image/webp,image/avif" onChange={upload}/>
-    <button disabled={busy} onClick={()=>picker.current.click()}><ImagePlus size={17}/>{busy?'Guardando…':src?'Cambiar carátula':'Subir carátula'}</button>
+    <button disabled={busy} onClick={()=>picker.current.click()}><ImagePlus size={17}/>{busy?tr('Guardando…'):src?tr('Cambiar carátula'):tr('Subir carátula')}</button>
   </div>
 }

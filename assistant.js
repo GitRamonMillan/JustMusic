@@ -191,6 +191,11 @@ function sourceInstructions(order) {
 
 export async function completion(config,messages,signal,send=fetch,processing=()=>{},report=()=>{}) {
   const web=config.web===true && config.url==='https://api.openai.com/v1/chat/completions'
+  if (config.language==='en' && messages[0]?.role==='system') {
+    const content=messages[0].content.replace('en español','en inglés')+
+      ' Write all user-facing descriptions and content types in English. Keep original titles, JSON keys and connection codes unchanged.'
+    messages=[{...messages[0],content},...messages.slice(1)]
+  }
   const body=web ? {
     model:config.model,store:false,tools:[{type:'web_search'}],tool_choice:'required',
     include:['web_search_call.action.sources'],

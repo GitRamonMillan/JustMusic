@@ -4,6 +4,8 @@
 
 ## Español
 
+**Idioma de la interfaz.** Abre el engranaje **Preferencias → Idioma** y elige **Español** o **English**. El idioma predeterminado es español. El cambio es inmediato, se guarda en este navegador y no interrumpe la reproducción. El idioma de esta guía se elige por separado con los enlaces de arriba. Las nuevas consultas piden respuestas en el idioma seleccionado. Las nubes guardadas conservan el texto original sin gastar tokens.
+
 JustMusic reproduce música local en el navegador. Incluye reproducción aleatoria, repetición, controles de volumen y posición, metadatos, carátulas y un visualizador de audio. El botón de expansión junto al volumen activa el modo de reproducción. Pulsa el mismo botón o Escape para regresar a la biblioteca.
 
 La música, las listas y la demo funcionan sin clave API. En esta guía también encontrarás cómo configurar el asistente y explorar la nube 3D.
@@ -49,11 +51,9 @@ Los scripts abren [JustMusic en localhost](http://localhost:5173). Si el puerto 
 
 En **Fuentes → Añadir carpeta**, elige una ubicación por vez. Todas aparecen en la misma biblioteca. Usa el botón de sincronización de cada carpeta para actualizarla o reconectarla. Si el navegador solicita permisos al volver, selecciona la ubicación original. Quitar una carpeta retira sus temas del catálogo sin modificar archivos ni listas. Las rutas incluyen el nombre de la carpeta y un sufijo para distinguir ubicaciones homónimas. Evita agregar una carpeta y sus subcarpetas por separado.
 
-En **Fuentes → Servicios de música**, elige Spotify o YouTube Music. Busca un tema o guarda un nombre y un enlace compartido de `open.spotify.com` o `music.youtube.com`. La búsqueda y reproducción se abren en el servicio externo. Los enlaces se guardan en el navegador. No se importan cuentas, audio ni playlists remotas. Para añadir servicios, registra su dominio y las funciones de búsqueda y validación de enlaces en `providers.js`.
-
 ### Versiones de una canción
 
-La biblioteca muestra la carpeta de origen bajo el título. Pulsa el contador **2×** o la ruta del reproductor para ver las rutas relativas, la calidad y el tamaño, reproducir una versión concreta o añadirla a una lista. El navegador no muestra la ruta absoluta.
+Pulsa **Archivo original** en el reproductor o el contador **2×** de la biblioteca para ver las rutas relativas, la calidad y el tamaño, reproducir una versión concreta o añadirla a una lista. El navegador muestra la ruta relativa. JustMusic oculta la etiqueta técnica `Media.localized` en la biblioteca y la muestra como **Media** en el selector sin cambiar el nombre de la carpeta.
 
 Se agrupan posibles versiones dentro del mismo disco cuando coinciden artista, título, álbum, numeración y marcas de edición, con hasta dos segundos de diferencia. Las pistas sin duración o artista identificable se mantienen separadas. La agrupación es aproximada. Al abrir el selector se comparan localmente los archivos accesibles de igual tamaño byte por byte. **Copia exacta** indica igualdad del archivo completo. Diferencias en etiquetas o carátulas pueden hacer que dos archivos con el mismo audio aparezcan como distintos.
 
@@ -179,9 +179,11 @@ Si disfrutas escuchando música con JustMusic, puedes [hacer una donación volun
 
 [Español](#español) · [English](#english)
 
+**Interface language.** Open the settings gear and choose **Preferencias → Idioma → English**. To switch back, choose **Preferences → Language → Español**. The change takes effect immediately and is saved in this browser. New AI queries request answers in the selected language. Saved clouds keep their original text without using tokens. Spanish is the default. Switching languages keeps playback running. The links above change the guide language independently of the app.
+
 JustMusic for Windows plays local music in your browser. It includes shuffle, repeat, volume and position controls, metadata, artwork and an audio visualizer. Click the expand button next to the volume control to enter playback mode. Click it again or press Escape to return to the library.
 
-Music, playlists and the demo work without an API key. This guide also covers the optional assistant and 3D cloud. It uses the Spanish labels shown in the app.
+Music, playlists and the demo work without an API key. This guide also covers the optional assistant and 3D cloud.
 
 ## Quick installation by double-clicking
 
@@ -190,7 +192,7 @@ We recommend 64-bit Windows 10 or 11 (x64) with Edge or Chrome. Installation req
 1. Open the [JustMusic repository](https://github.com/GitRamonMillan/JustMusic) and select **Code → Download ZIP**. If prompted, sign in with an account that has access.
 2. Right-click the ZIP file and select **Extract All**. Choose a short, writable local path and open the folder containing `package.json`.
 3. Double-click **instalar.cmd**. If Node.js is missing, the script tries to install the LTS release through WinGet. Windows may ask for permission. The script then installs dependencies with `npm ci` and opens JustMusic in your default browser.
-4. Click **Abrir carpeta** (Open folder) and select your music folder. Keep the console open while listening.
+4. Click **Open folder** and select your music folder. Keep the console open while listening.
 
 If WinGet is unavailable or your installed version is incompatible, install [Node.js 24 with npm](https://nodejs.org/) and run **instalar.cmd** again. JustMusic also supports Node.js 20.x from 20.19, 22.x from 22.12 and major versions above 22.
 
@@ -222,27 +224,25 @@ The scripts open [JustMusic on localhost](http://localhost:5173). If the port is
 
 ## Music sources
 
-Use **Fuentes → Añadir carpeta** to add one folder at a time to a shared library. Sync or reconnect each folder individually. Select the original folder if the browser asks again. Removing a folder leaves files and playlists untouched. Paths include the folder name and a suffix for duplicate names. Avoid adding a folder and its subfolders separately.
-
-Under **Fuentes → Servicios de música**, choose Spotify or YouTube Music. Search for a track or save a name and a shared link from `open.spotify.com` or `music.youtube.com`. Search and playback open on the external service. Bookmarks stay in the browser. JustMusic does not import accounts, audio or remote playlists. Add more services by registering the domain, search and link validation functions in `providers.js`.
+Use **Sources → Add folder** to add one folder at a time to a shared library. Sync or reconnect each folder individually. Select the original folder if the browser asks again. Removing a folder leaves files and playlists untouched. Paths include the folder name and a suffix for duplicate names. Avoid adding a folder and its subfolders separately.
 
 ### Track versions
 
-The library shows the source folder below each title. Click **2×** or the path in the player to see relative paths, quality and size, play a specific file or add it to a playlist. The browser does not expose absolute paths.
+Click **Archivo original** in the player or **2×** in the library to see relative paths, quality and size, play a specific file or add it to a playlist. The browser shows relative paths. JustMusic hides the technical label `Media.localized` in the library and displays it as **Media** in the selector without renaming the folder.
 
-Within an album, JustMusic groups possible versions with matching artist, title, album, numbering and edition markers when durations are within two seconds. Tracks without a known artist or duration stay separate. Grouping is approximate. Opening the selector compares accessible files of equal size byte by byte locally. **Copia exacta** means the entire file matches. Different artwork or tags can make files with identical audio appear distinct.
+Within an album, JustMusic groups possible versions with matching artist, title, album, numbering and edition markers when durations are within two seconds. Tracks without a known artist or duration stay separate. Grouping is approximate. Opening the selector compares accessible files of equal size byte by byte locally. **Exact copy** means the entire file matches. Different artwork or tags can make files with identical audio appear distinct.
 
-Under **Fuentes → Versión al reproducir**, choose estimated best quality (default), folder priority (use the arrows), last version played or manual selection. Available folders take precedence. Playlists retain the exact file you added and each file keeps its own cloud.
+Under **Sources → Playback version**, choose estimated best quality (default), folder priority (use the arrows), last version played or manual selection. Available folders take precedence. Playlists retain the exact file you added and each file keeps its own cloud.
 
 When updating, keep the same browser, profile, address and port. IndexedDB retains the previous catalog and stores the new library separately. The first sync may take longer to read quality information. If a folder requires permission, reconnect it from its row before adding it again.
 
 ## Playlists
 
-Click **+** next to a track in your library or search results. Choose a playlist or enter a name and click **Crear y añadir** (Create and add). Each track can appear once per playlist.
+Click **+** next to a track in your library or search results. Choose a playlist or enter a name and click **Create and add**. Each track can appear once per playlist.
 
-Open the selector in **Mis listas** (My playlists). Use the mouse or the arrow keys and Enter to select a playlist. Escape closes the selector. You can create, rename and delete playlists. Use the arrows to reorder tracks and **×** to remove a track from the playlist without deleting its file.
+Open the selector in **My playlists**. Use the mouse or the arrow keys and Enter to select a playlist. Escape closes the selector. You can create, rename and delete playlists. Use the arrows to reorder tracks and **×** to remove a track from the playlist without deleting its file.
 
-Click a track to start playing from that point. Previous, next and shuffle follow the playlist while you browse. To resume playing your entire library, select a track under **Biblioteca** (Library).
+Click a track to start playing from that point. Previous, next and shuffle follow the playlist while you browse. To resume playing your entire library, select a track under **Library**.
 
 Playlists are saved in this browser for this local address. JustMusic identifies tracks by their root folder name and relative path. If you switch folders, missing tracks stay in your playlists and are skipped during playback. Identical paths in folders with the same name can match. Clearing site data removes your playlists.
 
@@ -273,9 +273,9 @@ See the [main README](README.md#english) for macOS installation.
 
 ## Music assistant and 3D cloud
 
-Start JustMusic with its local Vite server. In **Preferencias** (Preferences), turn off **Modo demo local**. For OpenAI, keep `https://api.openai.com/v1/chat/completions` and `gpt-5-mini` if your account has access. Enter a [personal API key](https://platform.openai.com/api-keys) and choose a local password of at least 12 characters. OpenAI bills API usage separately from ChatGPT.
+Start JustMusic with its local Vite server. In **Preferences**, turn off **Local demo mode**. For OpenAI, keep `https://api.openai.com/v1/chat/completions` and `gpt-5-mini` if your account has access. Enter a [personal API key](https://platform.openai.com/api-keys) and choose a local password of at least 12 characters. OpenAI bills API usage separately from ChatGPT.
 
-Click **Guardar y desbloquear** (Save and unlock). With OpenAI, **Comprobar modelo** checks your project's model catalog. Under **Modelo para probar**, choose a Chat Completions model and click **Probar conexión** (Test connection). If you changed models and the test succeeds, confirm your local password and click **Guardar modelo**. Click **Listo** to finish.
+Click **Save and unlock**. With OpenAI, **Check model** checks your project's model catalog. Under **Model to test**, choose a Chat Completions model and click **Test connection**. If you changed models and the test succeeds, confirm your local password and click **Save model**. Click **Done** to finish.
 
 The test sends a short message without your music. Both tests and queries may incur charges. JustMusic displays input, output and total token counts when the provider reports them.
 
@@ -283,7 +283,7 @@ The test sends a short message without your music. Both tests and queries may in
 
 Your browser stores the encrypted record in localStorage for the current local address and port. JustMusic uses 256-bit AES-GCM and PBKDF2-SHA256 with 600,000 iterations. Existing records still work with their original passwords.
 
-The registration form handles your key as you type it. To unlock it, the browser sends the encrypted record and the password protected by the server’s temporary public key. Only Node.js decrypts the record and adds authorization to provider requests. The browser keeps a session identifier in memory. Lock the key in **Preferencias** when finished. Sessions expire after 30 minutes of inactivity or when Node.js restarts. If you forget your password, delete the configuration and register the key again.
+The registration form handles your key as you type it. To unlock it, the browser sends the encrypted record and the password protected by the server’s temporary public key. Only Node.js decrypts the record and adds authorization to provider requests. The browser keeps a session identifier in memory. Lock the key in **Preferences** when finished. Sessions expire after 30 minutes of inactivity or when Node.js restarts. If you forget your password, delete the configuration and register the key again.
 
 Use localhost on a trusted computer and browser. Keep the server private. Malicious extensions or scripts could capture form data or use an active session. Keep secrets out of the repository. A static deployment without Node.js supports only the assistant demo.
 
@@ -297,39 +297,39 @@ To allow another Chat Completions provider with Bearer authentication, set `JUST
 
 ### Ask about a track
 
-In playback mode, hover near the bottom center to show the prompt bar. Moving away hides it while preserving the draft and results. It stays open while you type. On touchscreens, tap **Preguntar a la IA** (Ask AI) and use × to hide the bar. The sparkles icon next to settings also opens the assistant while playback is paused. Choose a suggestion or type a question and press Enter. Playback controls stay visible. Escape closes the panel.
+In playback mode, hover near the bottom center to show the prompt bar. Moving away hides it while preserving the draft and results. It stays open while you type. On touchscreens, tap **Ask AI** and use × to hide the bar. The sparkles icon next to settings also opens the assistant while playback is paused. Choose a suggestion or type a question and press Enter. Playback controls stay visible. Escape closes the panel.
 
 When you submit a question, Node.js sends it to your configured provider along with the title (possibly derived from the filename), artist, album, year, genre and available songwriting credits. Audio and file paths stay local. Provider charges and retention policies may apply. Responses may contain errors. Switching tracks cancels the pending request.
 
 **Saved clouds.** Return to the track in playback mode to restore its latest nodes and sources from IndexedDB in the same browser and local address. This works with the key locked and uses zero tokens. External images may reload. Results are stored locally without encryption. The saved record excludes your question, key and diagnostic output. Demo results are stored separately. The folder, path and file size identify the track.
 
-**Ocultar nodos** (Hide nodes) keeps the saved copy. The trash button deletes that track's cloud. A new query replaces the cloud when it returns new recommendations. Cancellations, errors and empty recommendations preserve the previous cloud. The limit in Preferences applies to new queries. Clearing site data removes all clouds.
+**Hide nodes** keeps the saved copy. The trash button deletes that track's cloud. A new query replaces the cloud when it returns new recommendations. Cancellations, errors and empty recommendations preserve the previous cloud. The limit in Preferences applies to new queries. Clearing site data removes all clouds.
 
 The model returns JSON in the following format.
 
 ```json
-{"results":[{"id":"a","type":"película","affinity":92,"parentAffinity":null,"image":"https://…","text":"Descripción breve","url":"https://…","youtubeUrl":null,"related":[],"children":[]}]}
+{"results":[{"id":"a","type":"movie","affinity":92,"parentAffinity":null,"image":"https://…","text":"Short description","url":"https://…","youtubeUrl":null,"related":[],"children":[]}]}
 ```
 
-By default, JustMusic shows the two valid results with the highest estimated affinity to the track. Choose 1–20 top-level results in **Preferencias**. Click a node to open its link in a new tab. On small screens, swipe through suggestions horizontally. External image hosts may receive your IP address. A local illustration for the content type appears if the image is missing or fails to load. Check links before opening them.
+By default, JustMusic shows the two valid results with the highest estimated affinity to the track. Choose 1–20 top-level results in **Preferences**. Click a node to open its link in a new tab. On small screens, swipe through suggestions horizontally. External image hosts may receive your IP address. A local illustration for the content type appears if the image is missing or fails to load. Check links before opening them.
 
 ### Try the demo without an API key
 
-Select a track, enable **Preferencias → Modo demo local** and click **Probar sugerencias**. Choose a suggestion and click **Enviar** (Send). Each category has four fictional examples with local illustrations and detail pages. The result limit still applies. Examples are fixed regardless of the track. The browser remembers demo mode. Turn it off in Preferences to use your provider again.
+Select a track, enable **Preferences → Local demo mode** and click **Try suggestions**. Choose a suggestion and click **Send**. Each category has four fictional examples with local illustrations and detail pages. The result limit still applies. Examples are fixed regardless of the track. The browser remembers demo mode. Turn it off in Preferences to use your provider again.
 
 ### Explore connections
 
-**Contenidos relacionados** (Related content) prioritizes films, series, books and then other content. The limit applies only to top-level results. Choose four results to see all four demo categories.
+**Related content** prioritizes films, series, books and then other content. The limit applies only to top-level results. Choose four results to see all four demo categories.
 
-Under **Preferencias → Velocidad de giro de la nube**, choose 72, 36 or 18 seconds per rotation. The default is 36 seconds. Your browser remembers the setting. Drag anywhere on the cloud horizontally or vertically to rotate it in 3D. Use the controls below it to pause automatic rotation or rotate in steps.
+Under **Preferences → Cloud rotation speed**, choose 72, 36 or 18 seconds per rotation. The default is 36 seconds. Your browser remembers the setting. Drag anywhere on the cloud horizontally or vertically to rotate it in 3D. Use the controls below it to pause automatic rotation or rotate in steps.
 
-Desktop layouts show secondary levels as small tags. On narrow screens, use the connections button to reveal them. It opens a chain from level 1 through level 4 when available. Click **Resultados** to return. Solid lines show the hierarchy. Dotted lines connect results the provider identifies as related. Each node can have one successor in `children` and reference other IDs in `related`. All levels are requested together. Rotating and exploring require no further calls.
+Desktop layouts show secondary levels as small tags. On narrow screens, use the connections button to reveal them. It opens a chain from level 1 through level 4 when available. Click **Results** to return. Solid lines show the hierarchy. Dotted lines connect results the provider identifies as related. Each node can have one successor in `children` and reference other IDs in `related`. All levels are requested together. Rotating and exploring require no further calls.
 
 The model estimates affinity to the track (`affinity`) and to the previous node in each branch (`parentAffinity`). A score of 100 means a documented direct connection, 50 indicates thematic similarity and 0 means no connection. These scores are approximate. Unscored results keep their relative order. Higher scores tend to bring nodes closer to the cover, though perspective and available space also affect distance.
 
-Hover over a tag to highlight its connections. **Reorganizar nodos** rearranges the cloud. **Ocultar nodos** hides it temporarily. The eye icon on the prompt bar brings it back. **Limpiar nodos** clears saved results. None of these actions sends another query.
+Hover over a tag to highlight its connections. **Rearrange nodes** rearranges the cloud. **Hide nodes** hides it temporarily. The eye icon on the prompt bar brings it back. The trash button clears saved results. None of these actions sends another query.
 
-The activity bar distinguishes waiting from processing. **Cancelar consulta** cancels the local request. Your provider may already have started processing it and may charge for it.
+The activity bar distinguishes waiting from processing. **Cancel query** cancels the local request. Your provider may already have started processing it and may charge for it.
 
 ### Links, web search and diagnostics
 
@@ -337,15 +337,15 @@ At any level, the red **YouTube** button opens the video recommended in `youtube
 
 If a valid HTTPS URL is missing, the node opens a title search on IMDb, Google Books, MusicBrainz, Apple Podcasts or Google. The site receives the search text when you open the link. If the model returns an empty list, JustMusic labels and displays suggested searches about the track. Direct links in normal mode come from the model and may fail.
 
-With OpenAI unlocked, choose **Preferencias → Modo de consulta** (Query mode).
+With OpenAI unlocked, choose **Preferences → Query mode**.
 
 - **Normal** uses Chat Completions.
-- **Búsqueda web de OpenAI** uses Responses with web search.
-- **Híbrido** generates connections first, then makes a second request for sources, images and videos. If the first list is short, the search also looks for additional works backed by sources. Original suggestions remain available if sources are missing or the second request fails. If the first request suggests no works, the second searches directly for recommendations.
+- **OpenAI web search** uses Responses with web search.
+- **Hybrid** generates connections first, then makes a second request for sources, images and videos. If the first list is short, the search also looks for additional works backed by sources. Original suggestions remain available if sources are missing or the second request fails. If the first request suggests no works, the second searches directly for recommendations.
 
 ### Source priority
 
-Open **Preferencias** (Preferences) and enable **Priorizar fuentes** (Prioritize sources) just below **Resultados por consulta** (Results per query). This option is off by default. You can configure it in demo mode or while the key is locked.
+Open **Preferences** and enable **Prioritize sources** just below **Results per query**. This option is off by default. You can configure it in demo mode or while the key is locked.
 
 The default order is as follows.
 
@@ -354,21 +354,21 @@ The default order is as follows.
 3. Personal websites and individual authors’ blogs.
 4. Other sources and search engine references.
 
-Use the arrows to move a category or click **Restablecer orden** (Reset order). Your browser remembers both the order and whether the option is enabled.
+Use the arrows to move a category or click **Reset order**. Your browser remembers both the order and whether the option is enabled.
 
-To apply your preferences, turn off demo mode, unlock OpenAI and select **Búsqueda web de OpenAI** (Web) or **Híbrido** (Hybrid) under **Modo de consulta** (Query mode). The order guides new searches when sources are similarly relevant and reliable. Saved clouds remain unchanged.
+To apply your preferences, turn off demo mode, unlock OpenAI and select **OpenAI web search** or **Hybrid** under **Query mode**. The order guides new searches when sources are similarly relevant and reliable. Saved clouds remain unchanged.
 
 [OAI-SearchBot](https://developers.openai.com/api/docs/bots) is a crawler. The API does not identify which pages it discovered or let you choose external search engines.
 
 ### Usage and diagnostics
 
-**Tokens estimados por consulta** compares estimated input and output across modes for the selected limit. The range assumes a short question and one to four nodes per top-level result. Hybrid includes both requests. The demo uses zero tokens. Estimates exclude variable web content and reasoning tokens. Actual usage may fall outside the range. Check the provider's reported usage after each query.
+**Estimated tokens per query** compares estimated input and output across modes for the selected limit. The range assumes a short question and one to four nodes per top-level result. Hybrid includes both requests. The demo uses zero tokens. Estimates exclude variable web content and reasoning tokens. Actual usage may fall outside the range. Check the provider's reported usage after each query.
 
-Both web modes require a model that supports Responses and web search. They may incur extra charges and share search terms with external services. Hybrid may take longer. **Probar conexión** tests Chat Completions only. JustMusic checks links to works and videos against sources. The interpretation can still be wrong. Click **Ver fuentes** to review the sources.
+Both web modes require a model that supports Responses and web search. They may incur extra charges and share search terms with external services. Hybrid may take longer. **Test connection** tests Chat Completions only. JustMusic checks links to works and videos against sources. The interpretation can still be wrong. Click **View sources** to review the sources.
 
 The upper-left icon on each node identifies its connection to the track or previous node. Hover over the node or focus it to see the label. Types include soundtrack, inspiration, artistic influence, thematic or emotional similarity, cultural context, history and sonic similarity. A chain marks an unclassified connection. The percentage separately estimates affinity.
 
-Enable **Diagnóstico JSON** before submitting a query, then click **Ver JSON** to inspect up to 64,000 characters of the model response as text. Authorization headers are excluded. The response may contain personal data. Reloading resets web search and diagnostics to off.
+Enable **JSON diagnostics** before submitting a query, then click **View JSON** to inspect up to 64,000 characters of the model response as text. Authorization headers are excluded. The response may contain personal data. Reloading resets web search and diagnostics to off.
 
 ## Support the project
 

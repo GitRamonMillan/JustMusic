@@ -1,3 +1,5 @@
+import {demoText} from './translations.js'
+import {useLanguage} from './Language.jsx'
 import {connections} from './assistant.js'
 import {Clapperboard,Lightbulb,Guitar,Tags,Heart,Globe,History,AudioLines,Link2,Search} from 'lucide-react'
 import {category} from './search.js'
@@ -9,24 +11,27 @@ const connectionIcons={soundtrack:Clapperboard,inspiration:Lightbulb,influence:G
   emotion:Heart,culture:Globe,history:History,sound:AudioLines}
 
 function Card({item,level,expand}) {
+  const {tr}=useLanguage()
   const [broken,fail] = useState(false)
   const Connection=item.fallback?Search:connectionIcons[item.connection] || Link2
-  const connection=item.fallback?'Búsqueda':connections[item.connection] || 'Conexión sin clasificar'
+  const connection=item.fallback?tr('Búsqueda'):tr(connections[item.connection]) || tr('Conexión sin clasificar')
   const kind=category(item.type)
   const Icon={film:Film,book:BookOpen,music:Music2,podcast:Podcast,other:Compass}[kind]
-  const destination=item.search?'Buscar en '+item.search:item.cited?'Fuente · '+new URL(item.url).host:new URL(item.url,location.href).host
-  const affinity = item.affinity==null ? '' : item.affinity+'% de afinidad estimada con el tema · '
-  const parent = item.parentAffinity==null ? '' : item.parentAffinity+'% con el nodo anterior · '
-  const divider = item.title ? -1 : item.text.lastIndexOf(' · ')
-  const label = item.title || (divider>0 ? item.text.slice(0,divider) : item.type || 'Resultado')
-  const description = divider>0 ? item.text.slice(divider+3) : item.text
+  const destination=item.search?tr('Buscar en ')+item.search:item.cited?tr('Fuente · ')+new URL(item.url).host:new URL(item.url,location.href).host
+  const affinity = item.affinity==null ? '' : item.affinity+tr('% de afinidad estimada con el tema · ')
+  const parent = item.parentAffinity==null ? '' : item.parentAffinity+tr('% con el nodo anterior · ')
+  const text=item.url.startsWith('?demo=') ? demoText(item.text,tr) : item.text==='Ver más información'?tr(item.text):item.text
+  const type=tr(item.type)
+  const divider = item.title ? -1 : text.lastIndexOf(' · ')
+  const label = item.fallback?tr('Buscar en ')+item.search:item.title || (divider>0 ? text.slice(0,divider) : type || tr('Resultado'))
+  const description = divider>0 ? text.slice(divider+3) : text
   return <>
     <a className="result-node" href={item.url} target="_blank" rel="noopener noreferrer" draggable={false}
-      title={connection+' · '+affinity+parent+label+' · '+description+' · '+destination+' (nueva pestaña)'}>
+      title={connection+' · '+affinity+parent+label+' · '+description+' · '+destination+tr(' (nueva pestaña)')}>
       {item.image && !broken ? <img alt="" draggable={false} src={item.image} referrerPolicy="no-referrer" onError={()=>fail(true)}/> : <Icon className={'art-'+kind} aria-hidden="true"/>}
       <span className="node-copy">
         <span className="sr-only">{connection} · </span>
-        <b>{level?'Nivel '+level+' · ':''}{item.search?'Buscar · '+item.search:item.cited?'Fuente · '+item.type:label===item.type?'':item.type}</b>
+        <b>{level?tr('Nivel ')+level+' · ':''}{item.search?tr('Buscar · ')+item.search:item.cited?tr('Fuente · ')+type:label===type?'':type}</b>
         <span className="node-title">{label}</span>
         <span className="node-description">{description}</span>
       </span>
@@ -35,15 +40,16 @@ function Card({item,level,expand}) {
       <Connection/><span>{connection}</span>
     </span>
     {item.youtubeUrl && <a className="node-video" href={item.youtubeUrl} target="_blank" rel="noopener noreferrer"
-      draggable={false} aria-label={'Ver video de '+label+' en YouTube en otra pestaña'} title={'Ver '+label+' en YouTube'}>
+      draggable={false} aria-label={tr('Ver video de ')+label+tr(' en YouTube en otra pestaña')} title={tr('Ver ')+label+tr(' en YouTube')}>
       <Play fill="currentColor" aria-hidden="true"/><span>YouTube</span>
     </a>}
     {item.affinity!=null && <small className="score" title={affinity.slice(0,-3)}>{item.affinity}%</small>}
-    {expand && <button title={'Explorar conexiones de '+item.text} onClick={expand}><Network size={15}/></button>}
+    {expand && <button title={tr('Explorar conexiones de ')+text} onClick={expand}><Network size={15}/></button>}
   </>
 }
 
 export function Orbit({items,seconds=36,onHide,onClear}) {
+  const {tr}=useLanguage()
   const [branch,explore] = useState(null)
   const [auto,setAuto] = useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [compact,setCompact] = useState(()=>innerWidth<960)
@@ -237,7 +243,7 @@ export function Orbit({items,seconds=36,onHide,onClear}) {
     drag.current=null
   }
   return <>
-    <div className="nodes" ref={stage} aria-label="Resultados relacionados"
+    <div className="nodes" ref={stage} aria-label={tr('Resultados relacionados')}
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
       onPointerLeave={e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId)) end(e)}}
       onClickCapture={e=>{if (suppress.current && e.detail) {e.preventDefault();e.stopPropagation()}}}>
@@ -252,13 +258,13 @@ export function Orbit({items,seconds=36,onHide,onClear}) {
       </div>)}
     </div>
     <div className="orbit-tools">
-      <button title="Girar a la izquierda" onClick={()=>motion.current.reorient(-Math.PI/6,0)}><RotateCcw size={16}/></button>
-      {root && <button onClick={()=>explore(null)}><ArrowLeft size={15}/>Resultados</button>}
-      <button title={auto?'Pausar giro':'Activar giro'} onClick={()=>setAuto(!auto)}>{auto?<Pause size={15}/>:<Play size={15}/>}</button>
-      <button title="Girar a la derecha" onClick={()=>motion.current.reorient(Math.PI/6,0)}><RotateCw size={16}/></button>
-      <button title="Reorganizar nodos" onClick={()=>motion.current.reorient(2.4,.87)}><Shuffle size={15}/></button>
-      <button title="Ocultar nodos" onClick={onHide}><EyeOff size={15}/></button>
-      <button title="Limpiar nodos y borrar la nube guardada de este tema" onClick={onClear}><Trash2 size={15}/></button>
+      <button title={tr('Girar a la izquierda')} onClick={()=>motion.current.reorient(-Math.PI/6,0)}><RotateCcw size={16}/></button>
+      {root && <button onClick={()=>explore(null)}><ArrowLeft size={15}/>{tr('Resultados')}</button>}
+      <button title={auto?tr('Pausar giro'):tr('Activar giro')} onClick={()=>setAuto(!auto)}>{auto?<Pause size={15}/>:<Play size={15}/>}</button>
+      <button title={tr('Girar a la derecha')} onClick={()=>motion.current.reorient(Math.PI/6,0)}><RotateCw size={16}/></button>
+      <button title={tr('Reorganizar nodos')} onClick={()=>motion.current.reorient(2.4,.87)}><Shuffle size={15}/></button>
+      <button title={tr('Ocultar nodos')} onClick={onHide}><EyeOff size={15}/></button>
+      <button title={tr('Limpiar nodos y borrar la nube guardada de este tema')} onClick={onClear}><Trash2 size={15}/></button>
     </div>
   </>
 }

@@ -2,6 +2,9 @@ import {trackTitle} from './catalog.js'
 
 export const modes={quality:'Mejor calidad estimada',priority:'Prioridad de carpetas',last:'Última versión reproducida',manual:'Elegir manualmente'}
 export const origin=t=>t.path.split('/')[0]
+// Display only. Keep the exact folder name in file handles, playlists and cloud keys.
+export const displayPath=path=>path?.replace(/(^|\/)media\.locali?zed(?=(?: \(\d+\))?(?:\/|$))/gi,'$1Media')
+export const sourceBadge=t=>displayPath(origin(t))===origin(t) ? origin(t) : ''
 const normalize=s=>s?.trim().normalize().toLowerCase().replace(/\s+/g,' ') || ''
 
 function identity(t) {

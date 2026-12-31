@@ -1,9 +1,12 @@
+import {useLanguage} from './Language.jsx'
+import {displayPath} from './versions.js'
 import React,{useState,useRef,useEffect} from 'react'
 import {Plus,ArrowUp,ArrowDown,X,Trash2,Pencil,Play,Pause,ListMusic,ChevronDown,Check} from 'lucide-react'
 import {trackTitle} from './catalog.js'
 import {rename,editPaths,saveLists} from './playlists.js'
 
 export function ListDialog({request,close,lists,update,selectList}) {
+  const {tr}=useLanguage()
   const dialog = useRef()
   const [error,setError] = useState('')
   const {list,path,remove} = request
@@ -29,28 +32,29 @@ export function ListDialog({request,close,lists,update,selectList}) {
     }
   }
   return <dialog ref={dialog} aria-labelledby="dialogTitle" onCancel={close}>
-    <h3 id="dialogTitle">{remove?'Eliminar lista':list?'Renombrar lista':path?'Añadir a una lista':'Nueva lista'}</h3>
+    <h3 id="dialogTitle">{remove?tr('Eliminar lista'):list?tr('Renombrar lista'):path?tr('Añadir a una lista'):tr('Nueva lista')}</h3>
     {path && <p>{path.split('/').pop()}</p>}
     {path && <div className="choices">{lists.map(l=>{
       const added = l.paths.includes(path)
       return <button key={l.id} disabled={added} onClick={e=>submit(e,l.id)}>
-        <ListMusic size={18}/>{l.name}{added && ' · Añadida'}
+        <ListMusic size={18}/>{l.name}{added && tr(' · Añadida')}
       </button>
     })}</div>}
     <form onSubmit={e=>submit(e)}>
-      {remove ? <p>¿Eliminar «{list.name}»? Los archivos de música se conservarán.</p> :
-        <input autoFocus required name="title" maxLength={80} aria-label="Nombre de la lista"
-          defaultValue={list?.name} placeholder="Nombre de la nueva lista"/>}
-      {error && <p role="alert">{error}</p>}
+      {remove ? <p>{tr('¿Eliminar «')}{list.name}{tr('»? Los archivos de música se conservarán.')}</p> :
+        <input autoFocus required name="title" maxLength={80} aria-label={tr('Nombre de la lista')}
+          defaultValue={list?.name} placeholder={tr('Nombre de la nueva lista')}/>}
+      {error && <p role="alert">{tr(error)}</p>}
       <div className="actions">
-        <button type="button" onClick={close}>Cancelar</button>
-        <button className="folder">{remove?'Eliminar':list?'Guardar':path?'Crear y añadir':'Crear'}</button>
+        <button type="button" onClick={close}>{tr('Cancelar')}</button>
+        <button className="folder">{remove?tr('Eliminar'):list?tr('Guardar'):path?tr('Crear y añadir'):tr('Crear')}</button>
       </div>
     </form>
   </dialog>
 }
 
 function PlaylistPicker({lists,list,selectList}) {
+  const {tr}=useLanguage()
   const [open,setOpen] = useState(false)
   const root = useRef()
   const trigger = useRef()
@@ -79,16 +83,16 @@ function PlaylistPicker({lists,list,selectList}) {
       (i+(e.key==='ArrowDown'?1:-1)+items.length)%items.length
     items[next].focus()
   }
-  const count = l=>l.paths.length+(l.paths.length===1?' tema':' temas')
+  const count = l=>l.paths.length+(l.paths.length===1?tr(' tema'):tr(' temas'))
   return <div className="playlist-picker" ref={root} onKeyDown={navigate}
     onBlur={e=>{if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false)}}>
     <button ref={trigger} className="picker-toggle" aria-expanded={open}
-      aria-label={'Lista de reproducción · '+list.name+' · '+count(list)} onClick={()=>setOpen(!open)}>
+      aria-label={tr('Lista de reproducción · ')+list.name+' · '+count(list)} onClick={()=>setOpen(!open)}>
       <ListMusic size={21}/>
       <span title={list.name}>{list.name}<small>{count(list)}</small></span>
       <ChevronDown size={18}/>
     </button>
-    {open && <div className="picker-options" ref={options} role="group" aria-label="Mis listas">
+    {open && <div className="picker-options" ref={options} role="group" aria-label={tr('Mis listas')}>
       {lists.map(l=><button key={l.id} aria-current={l===list} onClick={()=>{selectList(l.id);close()}}>
         <span title={l.name}>{l.name}</span><small>{count(l)}</small>
         {l===list && <Check size={17}/>}
@@ -98,6 +102,7 @@ function PlaylistPicker({lists,list,selectList}) {
 }
 
 export const Playlists = React.memo(function Playlists({lists,list,selectList,ask,indices,tracks,index,playing,active,onSong,update}) {
+  const {tr}=useLanguage()
   const [error,setError] = useState('')
   function edit(path,action) {
     const next = lists.map(l=>l===list ? {...l,paths:editPaths(l.paths,path,action)} : l)
@@ -111,30 +116,30 @@ export const Playlists = React.memo(function Playlists({lists,list,selectList,as
     <div className="actions playlist-tools">
       {list && <>
         <PlaylistPicker {...{lists,list,selectList}}/>
-        <button title="Renombrar lista" onClick={()=>ask({list})}><Pencil size={17}/></button>
-        <button title="Eliminar lista" onClick={()=>ask({list,remove:true})}><Trash2 size={17}/></button>
+        <button title={tr('Renombrar lista')} onClick={()=>ask({list})}><Pencil size={17}/></button>
+        <button title={tr('Eliminar lista')} onClick={()=>ask({list,remove:true})}><Trash2 size={17}/></button>
       </>}
-      <button className="folder" onClick={()=>ask({})}><Plus size={17}/>Nueva lista</button>
+      <button className="folder" onClick={()=>ask({})}><Plus size={17}/>{tr('Nueva lista')}</button>
     </div>
-    {error && <p role="alert">{error}</p>}
+    {error && <p role="alert">{tr(error)}</p>}
     {!list?.paths.length ? <div className="empty">
       <div><ListMusic size={32}/></div>
-      <h3>{list?'Lista vacía':'Crea tu primera lista'}</h3>
-      <p>Usa el botón + junto a cada tema de la biblioteca.</p>
+      <h3>{list?tr('Lista vacía'):tr('Crea tu primera lista')}</h3>
+      <p>{tr('Usa el botón + junto a cada tema de la biblioteca.')}</p>
     </div> : <div className="list" key={list.id}>
       {list.paths.map((path,n)=>{
         const i = indices.get(path)
         const t = tracks[i]
         const current = active===list && index===i
-        const title = t ? trackTitle(t) : path
+        const title = t ? trackTitle(t) : displayPath(path)
         return <div className="song" key={path}>
           <button disabled={!t} aria-current={current} onClick={()=>onSong(i,list.id)}>
             {current && playing?<Pause/>:<Play/>}
-            <span title={path}>{title}<small>{t ? [path.split('/')[0],t.artist,t.album].filter(Boolean).join(' · ') : 'No disponible en esta carpeta'}</small></span>
+            <span title={displayPath(path)}>{title}<small>{t ? [displayPath(path.split('/')[0]),t.artist,t.album].filter(Boolean).join(' · ') : tr('No disponible en esta carpeta')}</small></span>
           </button>
-          <button title={'Subir '+title} disabled={!n} onClick={()=>edit(path,-1)}><ArrowUp/></button>
-          <button title={'Bajar '+title} disabled={n===list.paths.length-1} onClick={()=>edit(path,1)}><ArrowDown/></button>
-          <button title={'Quitar '+title} onClick={()=>edit(path,'remove')}><X/></button>
+          <button title={tr('Subir ')+title} disabled={!n} onClick={()=>edit(path,-1)}><ArrowUp/></button>
+          <button title={tr('Bajar ')+title} disabled={n===list.paths.length-1} onClick={()=>edit(path,1)}><ArrowDown/></button>
+          <button title={tr('Quitar ')+title} onClick={()=>edit(path,'remove')}><X/></button>
         </div>
       })}
     </div>}

@@ -1,8 +1,10 @@
+import {demoText,qualityText} from './translations.js'
+import {LanguageProvider,useLanguage} from './Language.jsx'
 import {demoDetail} from './demo.js'
 import {ListDialog,Playlists} from './Playlists.jsx'
 import {readLists,queue} from './playlists.js'
 import {Versions} from './Versions.jsx'
-import {groupVersions,modes,origin,selectVersion} from './versions.js'
+import {groupVersions,modes,displayPath,sourceBadge,selectVersion} from './versions.js'
 import {Sources} from './Sources.jsx'
 import {Assistant} from './Assistant.jsx'
 import {Plus,Settings,Sparkles,HeartHandshake,Maximize2,Minimize2} from 'lucide-react'
@@ -11,12 +13,15 @@ import {AlbumImage,coverURL,useImage} from './AlbumImage.jsx'
 import {readSession,saveSession,folderCover,isCover} from './session.js'
 import {catalog, trackTitle} from './catalog.js'
 import {scanSource, sourceId, locate, resolveFile, supported, saveSources, unpackLibrary, restoreLibrary} from './library.js'
-import {describe, readTrack, readSource} from './metadata.js'
+import {describe, readTrack, readSource, sourceQuality} from './metadata.js'
 import React, {useMemo, useRef, useState, useEffect, useLayoutEffect} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Disc3, Users, ChevronRight, AudioLines, Search, Play, Pause, SkipBack, SkipForward, Shuffle, Repeat1, Volume2, VolumeX, Music2, ListMusic} from 'lucide-react'
+import {Disc3, Users, ChevronRight, ChevronDown, AudioLines, Search, Play, Pause, SkipBack, SkipForward, Shuffle, Repeat1, Volume2, VolumeX, Music2, ListMusic} from 'lucide-react'
 import './style.css'
 
+function displayName(name,tr) {
+  return ['Sin álbum','Artista desconocido','Varios artistas'].includes(name)?tr(name):name
+}
 function time(seconds) {
   return Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0')
 }
@@ -35,44 +40,45 @@ const LibraryList = React.memo(function LibraryList({
   wide,searching,groups,artist,album,visible,query,selectedArtist,selectedAlbum,
   index,playing,browseTo,onSong,add,inspect
 }) {
+  const {tr}=useLanguage()
   const renderSong = t=><div className="song" key={t.path}><button aria-current={index===t.i}
                 onClick={()=>onSong(t.i)}>
                 {index===t.i && playing ? <AudioLines/> : <Music2/>}
-                <span title={t.path}>{trackTitle(t)}<small className="source-tag">{origin(t)}</small></span>
+                <span title={displayPath(t.path)}>{trackTitle(t)}{sourceBadge(t) && <small className="source-tag">{sourceBadge(t)}</small>}</span>
                 <small>{t.seconds ? time(t.seconds) : '—'}</small>
                 {index===t.i && playing?<Pause/>:<Play/>}
               </button>
-              {t.versions.length>1 && <button className="version-count" title={'Ver versiones de '+trackTitle(t)} onClick={()=>inspect(t.i)}>{t.versions.length}×</button>}
-              <button title={'Añadir a lista · '+trackTitle(t)} onClick={()=>add(t.path)}><Plus/></button>
+              {t.versions.length>1 && <button className="version-count" title={tr('Ver versiones de ')+trackTitle(t)} onClick={()=>inspect(t.i)}>{t.versions.length}×</button>}
+              <button title={tr('Añadir a lista · ')+trackTitle(t)} onClick={()=>add(t.path)}><Plus/></button>
             </div>
   return wide && !searching ? <div className="columns list">
           <section>
-            <h3><Users/>Artistas <small>{groups.length}</small></h3>
-            <div>{groups.map(g=><button key={g.name} aria-pressed={artist===g}
+            <h3><Users/>{tr('Artistas')} <small>{groups.length}</small></h3>
+            <div>{groups.map(g=><button key={displayName(g.name,tr)} aria-pressed={artist===g}
               onClick={()=>browseTo({artist:g.name,album:g.albums[0].name})}>
-              <span>{g.name}</span><ChevronRight/>
+              <span>{displayName(g.name,tr)}</span><ChevronRight/>
             </button>)}</div>
           </section>
           <section>
-            <h3><Disc3/>Discos <small>{artist.albums.length}</small></h3>
-            <div key={artist.name}>{artist.albums.map(a=><button key={a.name} aria-pressed={album===a}
+            <h3><Disc3/>{tr('Discos')} <small>{artist.albums.length}</small></h3>
+            <div key={displayName(artist.name,tr)}>{artist.albums.map(a=><button key={displayName(a.name,tr)} aria-pressed={album===a}
               onClick={()=>browseTo({artist:artist.name,album:a.name})}>
-              <span>{a.name}</span><ChevronRight/>
+              <span>{displayName(a.name,tr)}</span><ChevronRight/>
             </button>)}</div>
           </section>
           <section>
-            <h3><ListMusic/>Temas <small>{album.tracks.length}</small></h3>
+            <h3><ListMusic/>{tr('Temas')} <small>{album.tracks.length}</small></h3>
             <div key={artist.name+'/'+album.name}>{album.tracks.map(renderSong)}</div>
           </section>
         </div> : <div className="list">
-          {!visible.length && <p>No hay coincidencias.</p>}
+          {!visible.length && <p>{tr('No hay coincidencias.')}</p>}
           {visible.map(artist=><LibraryGroup key={artist.name+':'+query} open={searching || artist.name===selectedArtist}>
-            <summary onClick={()=>{if (!searching) browseTo({artist:artist.name,album:artist.albums[0].name})}}><ChevronRight/><Users/><span>{artist.name}</span>
-              <small>{artist.albums.length} {artist.albums.length===1?'disco':'discos'}</small>
+            <summary onClick={()=>{if (!searching) browseTo({artist:artist.name,album:artist.albums[0].name})}}><ChevronRight/><Users/><span>{displayName(artist.name,tr)}</span>
+              <small>{artist.albums.length} {artist.albums.length===1?tr('disco'):tr('discos')}</small>
             </summary>
-            {()=>artist.albums.map(album=><LibraryGroup key={album.name} open={searching || (artist.name===selectedArtist && album.name===selectedAlbum)}>
-              <summary onClick={()=>{if (!searching) browseTo({artist:artist.name,album:album.name})}}><ChevronRight/><Disc3/><span>{album.name}</span>
-                <small>{album.tracks.length} {album.tracks.length===1?'tema':'temas'}</small>
+            {()=>artist.albums.map(album=><LibraryGroup key={displayName(album.name,tr)} open={searching || (artist.name===selectedArtist && album.name===selectedAlbum)}>
+              <summary onClick={()=>{if (!searching) browseTo({artist:artist.name,album:album.name})}}><ChevronRight/><Disc3/><span>{displayName(album.name,tr)}</span>
+                <small>{album.tracks.length} {album.tracks.length===1?tr('tema'):tr('temas')}</small>
               </summary>
               {()=>album.tracks.map(renderSong)}
             </LibraryGroup>)}
@@ -81,6 +87,7 @@ const LibraryList = React.memo(function LibraryList({
 })
 
 function Player() {
+  const {tr,language}=useLanguage()
   const picker = useRef()
   const audio = useRef()
   const spectrum = useSpectrum(audio)
@@ -169,7 +176,7 @@ function Player() {
     return scanSource(source,list,({name,path},file)=>{
       const {title,artist,album}=describe({name,webkitRelativePath:path})
       return readTrack({name,path,title,artist,album,file})
-    },(n,total)=>setStorage(source.id+' · '+n+' de '+total))
+    },(n,total)=>setStorage(['{0} · {1} de {2}',displayPath(source.id),n,total]))
   }
   async function store(next,list,message) {
     try {
@@ -241,18 +248,18 @@ function Player() {
       const ready={...source,ready:true}
       const next=existing?sources.map(s=>s.id===source.id?ready:s):[...sources,ready]
       const {added,updated,removed}=result
-      await apply(next,result.tracks,source.id+' · Nuevos: '+added+' · Modificados: '+updated+' · Eliminados: '+removed)
+      await apply(next,result.tracks,['{0} · Nuevos: {1} · Modificados: {2} · Eliminados: {3}',displayPath(source.id),added,updated,removed])
     } catch {
-      setStorage('No se pudo sincronizar '+source.id+'. Se conservó el catálogo anterior.')
+      setStorage(['No se pudo sincronizar {0}. Se conservó el catálogo anterior.',displayPath(source.id)])
     } finally {setBusy(false)}
   }
   async function reconnect(source) {
     setBusy(true)
     try {
       if (source.directory && await source.directory.requestPermission({mode:'read'})!=='granted')
-        return setStorage('Permite la lectura de '+source.id+' para sincronizar.')
+        return setStorage(['Permite la lectura de {0} para sincronizar.',displayPath(source.id)])
       await sync(source)
-    } catch {setStorage('No se pudo reconectar '+source.id+'.')}
+    } catch {setStorage(['No se pudo reconectar {0}.',displayPath(source.id)])}
     finally {setBusy(false)}
   }
   async function remove(source) {
@@ -345,7 +352,7 @@ function Player() {
       const directory=await window.showDirectoryPicker({mode:'read'})
       const name=directory.name
       const target=sources.find(s=>s.id===id)
-      if (target && target.name!==name) return warn('Selecciona la carpeta '+target.name+'.')
+      if (target && target.name!==name) return warn(['Selecciona la carpeta {0}.',displayPath(target.name)])
       for (const source of sources) {
         if (source.directory && await directory.isSameEntry(source.directory)) {
           if (target && source.id!==id) return warn('Esa carpeta ya está conectada.')
@@ -499,11 +506,11 @@ function Player() {
       <input hidden type="file" multiple webkitdirectory="" ref={picker} onChange={open}/>
       <div className="assistant-tools">
         <a className="donate" href="https://paypal.me/ramonmillanh" target="_blank" rel="noopener noreferrer"
-          title="Donar a JustMusic con PayPal" aria-label="Donar a JustMusic con PayPal en una pestaña nueva">
+          title={tr('Donar a JustMusic con PayPal')} aria-label={tr('Donar a JustMusic con PayPal en una pestaña nueva')}>
           <HeartHandshake size={21} aria-hidden="true"/>
         </a>
-        <IconButton label="Preguntar sobre el tema" icon={Sparkles} disabled={!track} onClick={()=>setView('ask')}/>
-        <IconButton label="Preferencias" icon={Settings} onClick={()=>setView('preferences')}/>
+        <IconButton label={tr('Preguntar sobre el tema')} icon={Sparkles} disabled={!track} onClick={()=>setView('ask')}/>
+        <IconButton label={tr('Preferencias')} icon={Settings} onClick={()=>setView('preferences')}/>
       </div>
       <Sources {...{sources,tracks,busy,choose,reconnect,remove,track,query,mode,changeMode,moveSource}}/>
     </header>
@@ -517,56 +524,58 @@ function Player() {
           {playing && <Spectrum analyser={spectrum.analyser}/>}
         </div>
         <div ref={cloud} className="cloud"/>
-        <h2 title={track?.path}>{track ? trackTitle(track) : 'Sin reproducción'}</h2>
-        <p>{track?.artist || 'Elige una carpeta para comenzar'}</p>
+        <h2 title={displayPath(track?.path)}>{track ? trackTitle(track) : tr('Sin reproducción')}</h2>
+        <p>{displayName(track?.artist,tr) || tr('Elige una carpeta para comenzar')}</p>
         {track && <p className="details">{[track.album,track.year,track.genre].filter(Boolean).join(' · ')}</p>}
-        {track && <button className="track-location" onClick={()=>inspect(index)} title={track.path}>
-          <span>{track.path}</span>{current.versions.length>1 && <b>{current.versions.length} versiones</b>}
+        {track && <button className="quality version-picker" aria-haspopup="dialog"
+          title={tr('Elegir versión y ver ruta')} onClick={()=>inspect(index)}>
+          <span>{tr('Archivo original ·')} {qualityText(quality || sourceQuality(track.encoding||{}),language) || track.name?.split('.').pop().toUpperCase() || tr('Ver ruta')}</span>
+          {current.versions.length>1 && <b>{current.versions.length}×</b>}
+          <ChevronDown size={16} aria-hidden="true"/>
         </button>}
-        {quality && <p className="details quality">Archivo original · {quality}</p>}
-        <input aria-label="Posición" type="range" min="0" max={duration} disabled={!duration || !activeFile} step=".1" value={position}
+        <input aria-label={tr('Posición')} type="range" min="0" max={duration} disabled={!duration || !activeFile} step=".1" value={position}
           onChange={e=>{audio.current.currentTime=+e.target.value;seek(+e.target.value)}}/>
         <div className="times"><span>{time(position)}</span>{time(duration)}</div>
         <fieldset disabled={!track}>
-          <IconButton label="Aleatorio" icon={Shuffle} aria-pressed={random} onClick={()=>shuffle(!random)}/>
-          <IconButton label="Anterior" icon={SkipBack} onClick={()=>advance((Math.max(0,positionInList)+order.length-1)%order.length)}/>
-          <IconButton className="play" label={playing?'Pausar':'Reproducir'} icon={playing?Pause:Play} onClick={toggle}/>
-          <IconButton label="Siguiente" icon={SkipForward} onClick={next}/>
-          <IconButton label="Repetir pista" icon={Repeat1} aria-pressed={repeat} onClick={()=>loop(!repeat)}/>
+          <IconButton label={tr('Aleatorio')} icon={Shuffle} aria-pressed={random} onClick={()=>shuffle(!random)}/>
+          <IconButton label={tr('Anterior')} icon={SkipBack} onClick={()=>advance((Math.max(0,positionInList)+order.length-1)%order.length)}/>
+          <IconButton className="play" label={playing?tr('Pausar'):tr('Reproducir')} icon={playing?Pause:Play} onClick={toggle}/>
+          <IconButton label={tr('Siguiente')} icon={SkipForward} onClick={next}/>
+          <IconButton label={tr('Repetir pista')} icon={Repeat1} aria-pressed={repeat} onClick={()=>loop(!repeat)}/>
         </fieldset>
         <div className="volume">
-          <IconButton label={muted?'Activar sonido':'Silenciar'} icon={muted || !volume?VolumeX:Volume2} onClick={()=>mute(!muted)}/>
-          <input type="range" aria-label="Volumen" min="0" max="1" step=".01" value={muted?0:volume}
+          <IconButton label={muted?tr('Activar sonido'):tr('Silenciar')} icon={muted || !volume?VolumeX:Volume2} onClick={()=>mute(!muted)}/>
+          <input type="range" aria-label={tr('Volumen')} min="0" max="1" step=".01" value={muted?0:volume}
             onChange={e=>{adjust(+e.target.value);audio.current.volume=+e.target.value;mute(false)}}/>
-          <IconButton label={focused?'Salir del modo de reproducción':'Activar modo de reproducción'}
+          <IconButton label={focused?tr('Salir del modo de reproducción'):tr('Activar modo de reproducción')}
             icon={focused?Minimize2:Maximize2} aria-pressed={focused} disabled={!track && !focused}
             onClick={()=>setView(focused?null:'focus')}/>
         </div>
       </section>
       <section className="library">
         <div className="actions views">
-          <button aria-pressed={!showLists} onClick={()=>show(false)}>Biblioteca</button>
-          <button aria-pressed={showLists} onClick={()=>show(true)}><ListMusic size={18}/>Mis listas</button>
-          {!!playlistOrder.length && <button className="now" onClick={()=>{selectList(active.id);show(true)}}>Cola · {active.name}</button>}
+          <button aria-pressed={!showLists} onClick={()=>show(false)}>{tr('Biblioteca')}</button>
+          <button aria-pressed={showLists} onClick={()=>show(true)}><ListMusic size={18}/>{tr('Mis listas')}</button>
+          {!!playlistOrder.length && <button className="now" onClick={()=>{selectList(active.id);show(true)}}>{tr('Cola ·')} {active.name}</button>}
         </div>
-        {!showLists && <div className="toolbar"><div className="heading"><h1>Biblioteca</h1><small>{libraryOrder.length} {libraryOrder.length===1?'canción':'canciones'}{tracks.length>libraryOrder.length && ' · '+tracks.length+' archivos'}</small></div>
-        <label><Search size={19}/><input type="search" placeholder="Buscar por tema, artista o álbum" aria-label="Buscar por tema, artista o álbum" value={query} onChange={e=>search(e.target.value)} disabled={!track}/></label></div>}
-        {storage && <p role="status">{storage}</p>}
+        {!showLists && <div className="toolbar"><div className="heading"><h1>{tr('Biblioteca')}</h1><small>{libraryOrder.length} {libraryOrder.length===1?tr('canción'):tr('canciones')}{tracks.length>libraryOrder.length && ' · '+tracks.length+tr(' archivos')}</small></div>
+        <label><Search size={19}/><input type="search" placeholder={tr('Buscar por tema, artista o álbum')} aria-label={tr('Buscar por tema, artista o álbum')} value={query} onChange={e=>search(e.target.value)} disabled={!track}/></label></div>}
+        {storage && <p role="status">{tr(storage)}</p>}
         {sources.length>0 && <div className="sync">
-          <small>{durable===true ? 'Almacenamiento persistente' : 'Almacenamiento local'}</small>
-          <small>{sources.length} {sources.length===1?'carpeta':'carpetas'}</small>
+          <small>{durable===true ? tr('Almacenamiento persistente') : tr('Almacenamiento local')}</small>
+          <small>{sources.length} {sources.length===1?tr('carpeta'):tr('carpetas')}</small>
         </div>}
         {!showLists && selectedURL && !searching && <AlbumImage key={selectedURL} artist={selectedArtist} album={selectedAlbum}
           url={selectedURL} src={selectedURL===currentURL ? custom : otherImage} onSaved={()=>refreshCover(v=>v+1)}/>}
-        {error && <p role="alert">{error}</p>}
-        {!lists && <p role="alert">No se pudieron leer las listas guardadas. Comprueba el almacenamiento del navegador.</p>}
+        {error && <p role="alert">{tr(error)}</p>}
+        {!lists && <p role="alert">{tr('No se pudieron leer las listas guardadas. Comprueba el almacenamiento del navegador.')}</p>}
         {showLists ? lists && <Playlists {...{lists,list,selectList,ask,indices,tracks,index,playing,active,onSong,update}}/> :
         !track ? <div className="empty">
           <div><ListMusic size={34}/></div>
-          <h3>Tu biblioteca está vacía</h3>
-          <p>Abre una carpeta de tu equipo para escuchar tu música aquí.</p>
-          <small>El audio permanece en tu carpeta.</small>
-          <button disabled={busy} onClick={()=>choose()}>Abrir carpeta</button>
+          <h3>{tr('Tu biblioteca está vacía')}</h3>
+          <p>{tr('Abre una carpeta de tu equipo para escuchar tu música aquí.')}</p>
+          <small>{tr('El audio permanece en tu carpeta.')}</small>
+          <button disabled={busy} onClick={()=>choose()}>{tr('Abrir carpeta')}</button>
         </div> : <LibraryList {...{wide,searching,groups,artist,album,visible,query,selectedArtist,selectedAlbum,
             index,playing,browseTo,add,inspect}} onSong={onSong}/>}
       </section>
@@ -578,10 +587,16 @@ function Player() {
   </>
 }
 const detail = demoDetail(new URLSearchParams(location.search).get('demo'))
-createRoot(document.getElementById('root')).render(detail ?
+function DemoPage() {
+  const {tr}=useLanguage()
+  return (
   <article className="demo-detail">
     <img src={detail.image} alt="" width="112" height="112"/>
-    <small>JustMusic · Demo local · Contenido ficticio</small>
-    <h1>{detail.prompt}</h1>
-    <p>{detail.text}</p>
-  </article> : <Player/>)
+    <small>{tr('JustMusic · Demo local · Contenido ficticio')}</small>
+    <h1>{tr(detail.prompt)}</h1>
+    <p>{demoText(detail.text,tr)}</p>
+  </article>)
+}
+createRoot(document.getElementById('root')).render(
+  <LanguageProvider>{detail ? <DemoPage/> : <Player/>}</LanguageProvider>
+)

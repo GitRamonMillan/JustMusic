@@ -59,3 +59,14 @@ test('la migración mantiene catálogo original, sesión, listas y nubes por rut
   })
   assert.deepEqual(original,saved)
 })
+
+test('oculta la etiqueta técnica de Media sin alterar la ruta guardada',async()=>{
+  const {displayPath,sourceBadge}=await import('./versions.js')
+  for (const name of ['Media.localized','media.localzed','Media.localized (2)']) {
+    const t={path:name+'/Disco/Tema.mp3'}
+    assert.equal(sourceBadge(t),'')
+    assert.equal(displayPath(t.path),name.endsWith('(2)')?'Media (2)/Disco/Tema.mp3':'Media/Disco/Tema.mp3')
+    assert.equal(t.path,name+'/Disco/Tema.mp3')
+  }
+  assert.equal(sourceBadge(song),'A')
+})

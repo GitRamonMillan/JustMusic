@@ -1,3 +1,4 @@
+import {useLanguage} from './Language.jsx'
 import {cloudKey,restoreCloud,saveCloud,clearCloud} from './library.js'
 import {localAI,openSession} from './assistant-client.js'
 import {Orbit} from './Orbit.jsx'
@@ -18,6 +19,7 @@ function readPriority() {
 }
 
 function SourcePriority({value,onChange,active}) {
+  const {tr}=useLanguage()
   const {enabled,order}=value
   function move(index,step) {
     const next=order.slice()
@@ -26,40 +28,42 @@ function SourcePriority({value,onChange,active}) {
   }
   return <div className="source-priority">
     <label className="demo-choice"><input type="checkbox" checked={enabled}
-      onChange={e=>onChange({enabled:e.target.checked,order})}/>Priorizar fuentes</label>
-    {!active && <small>Puedes guardar el orden ahora. Para aplicarlo, desactiva la demo, desbloquea OpenAI y elige Búsqueda web de OpenAI o Híbrido en Modo de consulta.</small>}
+      onChange={e=>onChange({enabled:e.target.checked,order})}/>{tr('Priorizar fuentes')}</label>
+    {!active && <small>{tr('Puedes guardar el orden ahora. Para aplicarlo, desactiva la demo, desbloquea OpenAI y elige Búsqueda web de OpenAI o Híbrido en Modo de consulta.')}</small>}
     {enabled && <>
       <ol>{order.map((key,i)=><li key={key}>
-        <span>{i+1}. {sourceTypes[key]}</span>
-        <button type="button" aria-label={'Subir '+sourceTypes[key]} disabled={!i} onClick={()=>move(i,-1)}><ArrowUp size={15}/></button>
-        <button type="button" aria-label={'Bajar '+sourceTypes[key]} disabled={i===order.length-1} onClick={()=>move(i,1)}><ArrowDown size={15}/></button>
+        <span>{i+1}. {tr(sourceTypes[key])}</span>
+        <button type="button" aria-label={tr('Subir ')+tr(sourceTypes[key])} disabled={!i} onClick={()=>move(i,-1)}><ArrowUp size={15}/></button>
+        <button type="button" aria-label={tr('Bajar ')+tr(sourceTypes[key])} disabled={i===order.length-1} onClick={()=>move(i,1)}><ArrowDown size={15}/></button>
       </li>)}</ol>
-      <small>El orden orienta la selección de fuentes. OpenAI no permite elegir OAI-SearchBot ni otros motores. Las fuentes directas son páginas originales de la obra o sus creadores.</small>
-      <button type="button" onClick={()=>onChange({enabled,order:Object.keys(sourceTypes)})}>Restablecer orden</button>
+      <small>{tr('El orden orienta la selección de fuentes. OpenAI no permite elegir OAI-SearchBot ni otros motores. Las fuentes directas son páginas originales de la obra o sus creadores.')}</small>
+      <button type="button" onClick={()=>onChange({enabled,order:Object.keys(sourceTypes)})}>{tr('Restablecer orden')}</button>
     </>}
   </div>
 }
 
 function TokenEstimate({mode,limit,openai}) {
-  const modes=openai ? [['normal','Normal'],['web','Web'],['hybrid','Híbrido']] : [['normal','Normal']]
-  return <section className="token-estimate" aria-label="Consumo estimado" aria-live="polite">
-    <strong>Tokens estimados por consulta</strong>
+  const {tr,language}=useLanguage()
+  const modes=openai ? [['normal','Normal'],['web','Web'],['hybrid',tr('Híbrido')]] : [['normal','Normal']]
+  return <section className="token-estimate" aria-label={tr('Consumo estimado')} aria-live="polite">
+    <strong>{tr('Tokens estimados por consulta')}</strong>
     {modes.map(([key,label])=>
       <div key={key} aria-current={mode===key}>
-        <span>{label}{mode===key?' · seleccionado':''}</span>
-        <span>{estimateTokens(key,limit).map(n=>n.toLocaleString('es-CL')).join(' – ')}</span>
+        <span>{label}{mode===key?tr(' · seleccionado'):''}</span>
+        <span>{estimateTokens(key,limit).map(n=>n.toLocaleString(language==='en'?'en-US':'es-CL')).join(' – ')}</span>
       </div>)}
-    <small>Entrada y salida para una pregunta breve y de 1 a 4 niveles por resultado.
-      {openai?' Web e Híbrido suman los tokens de las búsquedas.':''} El razonamiento del modelo también puede aumentar el total.</small>
+    <small>{tr('Entrada y salida para una pregunta breve y de 1 a 4 niveles por resultado.')}
+      {openai?tr(' Web e Híbrido suman los tokens de las búsquedas.'):''} {tr('El razonamiento del modelo también puede aumentar el total.')}</small>
   </section>
 }
 
 function Tokens({usage}) {
+  const {tr}=useLanguage()
   if (!usage) return null
   const {input,output,total}=usage
   const sum=total ?? (input!=null && output!=null ? input+output : null)
-  return <small className="tokens">{sum==null && input==null && output==null ? 'El proveedor no informó el consumo.' :
-    'Tokens · Entrada '+(input??'—')+' · Salida '+(output??'—')+' · Total '+(sum??'—')}</small>
+  return <small className="tokens">{sum==null && input==null && output==null ? tr('El proveedor no informó el consumo.') :
+    tr('Tokens · Entrada ')+(input??'—')+tr(' · Salida ')+(output??'—')+' · Total '+(sum??'—')}</small>
 }
 
 function release(session) {
@@ -67,6 +71,7 @@ function release(session) {
 }
 
 function Preferences({config,setConfig,back}) {
+  const {tr}=useLanguage()
   const mounted = useRef(true)
   useEffect(()=>()=>{mounted.current=false},[])
   const [record,setRecord] = useState(()=>{try{return localStorage.getItem(storageKey)}catch{return null}})
@@ -128,7 +133,7 @@ function Preferences({config,setConfig,back}) {
     } finally {setBusy(false)}
   }
   function remove() {
-    if (!confirm('¿Borrar la clave y las preferencias de este navegador?')) return
+    if (!confirm(tr('¿Borrar la clave y las preferencias de este navegador?'))) return
     try {
       localStorage.removeItem(storageKey)
       setConfig(null)
@@ -140,48 +145,48 @@ function Preferences({config,setConfig,back}) {
   return <form onSubmit={submit} autoComplete="off">
     <fieldset disabled={busy}>
       {edit ? <>
-        <p>OpenAI está habilitado. Para otro proveedor compatible con Chat Completions, consulta el README.</p>
-        <label>URL completa del proveedor<input type="url" name="url" required defaultValue={config?.url || 'https://api.openai.com/v1/chat/completions'} placeholder="https://proveedor.com/v1/chat/completions"/></label>
-        <label>Modelo<input name="model" required defaultValue={config?.model || 'gpt-5-mini'}/></label>
-        <label>Clave API<input type="password" autoComplete="new-password" name="key" placeholder="Clave completa sin el prefijo Bearer" required/></label>
-      </> : config ? <p>{config.model} · {new URL(config.url).host}</p> : <p>Desbloquea la clave guardada para esta sesión.</p>}
+        <p>{tr('OpenAI está habilitado. Para otro proveedor compatible con Chat Completions, consulta el README.')}</p>
+        <label>{tr('URL completa del proveedor')}<input type="url" name="url" required defaultValue={config?.url || 'https://api.openai.com/v1/chat/completions'} placeholder="https://provider.example/v1/chat/completions"/></label>
+        <label>{tr('Modelo')}<input name="model" required defaultValue={config?.model || 'gpt-5-mini'}/></label>
+        <label>{tr('Clave API')}<input type="password" autoComplete="new-password" name="key" placeholder={tr('Clave completa sin el prefijo Bearer')} required/></label>
+      </> : config ? <p>{config.model} · {new URL(config.url).host}</p> : <p>{tr('Desbloquea la clave guardada para esta sesión.')}</p>}
       {(edit || !config) && <>
-        <label>Contraseña local<input name="password" type="password" required autoComplete="new-password" minLength={12}/></label>
+        <label>{tr('Contraseña local')}<input name="password" type="password" required autoComplete="new-password" minLength={12}/></label>
         {edit && <>
-          <label>Repetir contraseña<input name="confirm" type="password" required autoComplete="new-password"/></label>
-          <p>Usa 12 caracteres o más. La contraseña no se guarda. Si la olvidas, tendrás que registrar la clave otra vez.</p>
+          <label>{tr('Repetir contraseña')}<input name="confirm" type="password" required autoComplete="new-password"/></label>
+          <p>{tr('Usa 12 caracteres o más. La contraseña no se guarda. Si la olvidas, tendrás que registrar la clave otra vez.')}</p>
         </>}
-        <button className="folder">{busy?'Procesando…':edit?'Guardar y desbloquear':'Desbloquear'}</button>
+        <button className="folder">{busy?tr('Procesando…'):edit?tr('Guardar y desbloquear'):tr('Desbloquear')}</button>
       </>}
       {config && !edit && <>
         {config.url==='https://api.openai.com/v1/chat/completions' && <>
-          <button type="button" onClick={()=>check('models')}>{busy==='models'?'Consultando…':'Comprobar modelo'}</button>
+          <button type="button" onClick={()=>check('models')}>{busy==='models'?tr('Consultando…'):tr('Comprobar modelo')}</button>
           {models && <p role="status">{models.available
-            ? 'El modelo figura en tu proyecto. Usa Probar conexión para verificar Chat Completions.'
-            : 'El modelo no figura en tu proyecto. Revisa su nombre y el acceso de la clave.'}
+            ? tr('El modelo figura en tu proyecto. Usa Probar conexión para verificar Chat Completions.')
+            : tr('El modelo no figura en tu proyecto. Revisa su nombre y el acceso de la clave.')}
           </p>}
-          {models && <label>Modelo para probar
+          {models && <label>{tr('Modelo para probar')}
             <select value={choice || config.model} onChange={e=>{choose(e.target.value);setTest(null);setError('')}}>
-              <option value={config.model}>{config.model} (actual)</option>
+              <option value={config.model}>{config.model} {tr('(actual)')}</option>
               {models.alternatives.map(id=><option key={id} value={id}>{id}</option>)}
             </select>
           </label>}
-          {models && <p>El catálogo incluye modelos de imagen, audio y otros servicios. Elige uno compatible con Chat Completions.</p>}
+          {models && <p>{tr('El catálogo incluye modelos de imagen, audio y otros servicios. Elige uno compatible con Chat Completions.')}</p>}
         </>}
-        <p>La prueba envía un mensaje breve sin datos de tu música. Puede tener costo.</p>
-        <button type="button" onClick={()=>check('test')}>{busy==='test'?'Probando…':'Probar conexión'}</button>
-        {test && <div role="status">Conexión correcta<Tokens usage={test.usage}/></div>}
+        <p>{tr('La prueba envía un mensaje breve sin datos de tu música. Puede tener costo.')}</p>
+        <button type="button" onClick={()=>check('test')}>{busy==='test'?tr('Probando…'):tr('Probar conexión')}</button>
+        {test && <div role="status">{tr('Conexión correcta')}<Tokens usage={test.usage}/></div>}
         {changing && test && <>
-          <label>Contraseña local para guardar el modelo<input required type="password" name="password" autoComplete="off"/></label>
-          <button className="folder" type="submit">Guardar modelo</button>
+          <label>{tr('Contraseña local para guardar el modelo')}<input required type="password" name="password" autoComplete="off"/></label>
+          <button className="folder" type="submit">{tr('Guardar modelo')}</button>
         </>}
-        <button className="folder" type="button" onClick={back}>{changing?'Salir sin guardar':'Listo'}</button>
-        <button type="button" onClick={()=>{choose('');setEdit(true)}}>Cambiar configuración</button>
-        <button type="button" onClick={()=>setConfig(null)}>Bloquear clave</button>
+        <button className="folder" type="button" onClick={back}>{changing?tr('Salir sin guardar'):tr('Listo')}</button>
+        <button type="button" onClick={()=>{choose('');setEdit(true)}}>{tr('Cambiar configuración')}</button>
+        <button type="button" onClick={()=>setConfig(null)}>{tr('Bloquear clave')}</button>
       </>}
-      {record && <button type="button" onClick={remove}>Borrar configuración</button>}
+      {record && <button type="button" onClick={remove}>{tr('Borrar configuración')}</button>}
     </fieldset>
-    {error && <p role="alert">{error}</p>}
+    {error && <p role="alert">{tr(error)}</p>}
   </form>
 }
 
@@ -198,26 +203,28 @@ function waitForStage(signal,ms) {
 }
 
 function ResponseInfo({raw,sources}) {
+  const {tr}=useLanguage()
   const dialog=useRef()
   if (!raw && !sources?.length) return null
   let formatted=raw
   try {formatted=JSON.stringify(JSON.parse(raw),null,2)} catch {}
   return <>
     <button className="response-info" onClick={()=>dialog.current.showModal()}>
-      {raw && sources?.length?'Fuentes y JSON':raw?'Ver JSON':'Ver fuentes'}
+      {raw && sources?.length?tr('Fuentes y JSON'):raw?tr('Ver JSON'):tr('Ver fuentes')}
     </button>
-    <dialog ref={dialog} aria-label="Detalles de la respuesta">
-      <button autoFocus onClick={()=>dialog.current.close()}>Cerrar</button>
+    <dialog ref={dialog} aria-label={tr('Detalles de la respuesta')}>
+      <button autoFocus onClick={()=>dialog.current.close()}>{tr('Cerrar')}</button>
       {sources?.length>0 && <>
-        <h3>Fuentes consultadas</h3>
+        <h3>{tr('Fuentes consultadas')}</h3>
         <ol>{sources.map(url=><li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{url}</a></li>)}</ol>
       </>}
-      {raw && <><h3>Respuesta del modelo</h3><pre>{formatted}</pre></>}
+      {raw && <><h3>{tr('Respuesta del modelo')}</h3><pre>{formatted}</pre></>}
     </dialog>
   </>
 }
 
 function Question({cacheKey,track,config,settings,close,cloud,preferences,expired}) {
+  const {tr,language}=useLanguage()
   const [text,setText] = useState('')
   const [answer,setAnswer] = useState('')
   const [info,setInfo] = useState({})
@@ -255,7 +262,7 @@ function Question({cacheKey,track,config,settings,close,cloud,preferences,expire
       setNotice('No se pudo borrar la nube local. Inténtalo de nuevo.')
     }
   }
-  if (!track) return <button onClick={close}>Selecciona un tema · Cerrar</button>
+  if (!track) return <button onClick={close}>{tr('Selecciona un tema · Cerrar')}</button>
   const title = trackTitle(track)
   const ready = config.demo || !!config.session
   async function send(e) {
@@ -282,7 +289,7 @@ function Question({cacheKey,track,config,settings,close,cloud,preferences,expire
       } else {
         const {artist,album,year,genre,composers}=track
         data=await localAI('ask',{session:config.session,track:{title,artist,album,year,genre,composers},
-          question:text.trim(),limit:config.limit,debug:config.debug,web:config.web,hybrid:config.hybrid,sourceOrder:config.sourceOrder},request.signal)
+          question:text.trim(),language,limit:config.limit,debug:config.debug,web:config.web,hybrid:config.hybrid,sourceOrder:config.sourceOrder},request.signal)
         await processing()
       }
       request.signal.throwIfAborted()
@@ -307,37 +314,38 @@ function Question({cacheKey,track,config,settings,close,cloud,preferences,expire
     {!busy && results.length>0 && !hidden && !preferences && cloud.current && createPortal(
       <Orbit onHide={()=>hide(true)} onClear={clear} items={results} seconds={config.seconds}/>,cloud.current)}
     {busy ? <div className="query-progress">
-      <div role="status">{phase}<progress aria-label={phase}/></div>
-      <button onClick={()=>controller.current.abort()}>Cancelar consulta</button>
+      <div role="status">{tr(phase)}<progress aria-label={tr(phase)}/></div>
+      <button onClick={()=>controller.current.abort()}>{tr('Cancelar consulta')}</button>
     </div> : <>
     <div role="status">{Array.isArray(answer) ?
-      <span className="sr-only">{answer.length} resultados</span> : answer}</div>
-    {notice && <p className="search-notice" role="status">{notice}</p>}
-    {info.warning && <p className="search-notice" role="status">{info.warning}</p>}
-    {results[0]?.fallback && <p className="search-notice">Sin recomendaciones. Estos nodos abren búsquedas sobre el tema.</p>}
+      <span className="sr-only">{answer.length} {tr('resultados')}</span> : answer}</div>
+    {notice && <p className="search-notice" role="status">{tr(notice)}</p>}
+    {info.warning && <p className="search-notice" role="status">{tr(info.warning)}</p>}
+    {results[0]?.fallback && <p className="search-notice">{tr('Sin recomendaciones. Estos nodos abren búsquedas sobre el tema.')}</p>}
     <div className="response-meta">
-      {restored && <small className="tokens">Nube recuperada · 0 tokens al abrir</small>}
+      {restored && <small className="tokens">{tr('Nube recuperada · 0 tokens al abrir')}</small>}
       <Tokens usage={usage}/><ResponseInfo raw={config.debug?info.raw:null} sources={info.sources}/></div>
     <div className="suggestions">
       {prompts.map(prompt=>
-        <button key={prompt} disabled={busy} onClick={()=>setText(prompt)}>{prompt}</button>)}
+        <button key={prompt} disabled={busy} onClick={()=>setText(prompt)}>{tr(prompt)}</button>)}
     </div>
     <form onSubmit={send} className="prompt">
-      <button type="button" aria-label="Preferencias" title="Preferencias" onClick={settings}><Settings size={17}/></button>
-      {hidden && results.length>0 && <button type="button" title="Mostrar nodos" onClick={()=>hide(false)}><Eye size={17}/></button>}
-      {config.demo ? <small className="demo-badge">Demo</small> : config.web && <small className="demo-badge">{config.hybrid?'Híbrido':'Web'}</small>}
-      <input aria-label="Pregunta sobre el tema" placeholder={'Pregunta sobre '+title} value={text}
+      <button type="button" aria-label={tr('Preferencias')} title={tr('Preferencias')} onClick={settings}><Settings size={17}/></button>
+      {hidden && results.length>0 && <button type="button" title={tr('Mostrar nodos')} onClick={()=>hide(false)}><Eye size={17}/></button>}
+      {config.demo ? <small className="demo-badge">Demo</small> : config.web && <small className="demo-badge">{config.hybrid?tr('Híbrido'):'Web'}</small>}
+      <input aria-label={tr('Pregunta sobre el tema')} placeholder={tr('Pregunta sobre ')+title} value={prompts.includes(text)?tr(text):text}
         onChange={e=>setText(e.target.value)} disabled={busy}/>
-        <button key="send" className="folder" aria-label={ready?'Enviar':'Configurar o desbloquear'}
-          title={config.demo?'Simular respuesta local':config.session?'Enviar a '+new URL(config.url).host:'Configurar o desbloquear'} disabled={loading || (ready && !text.trim())}>
-          {ready?<Send size={16}/>:'Configurar'}</button>
-      <button type="button" aria-label="Ocultar consultas de IA" onClick={close}><X size={17}/></button>
+        <button key="send" className="folder" aria-label={ready?tr('Enviar'):tr('Configurar o desbloquear')}
+          title={config.demo?tr('Simular respuesta local'):config.session?tr('Enviar a ')+new URL(config.url).host:tr('Configurar o desbloquear')} disabled={loading || (ready && !text.trim())}>
+          {ready?<Send size={16}/>:tr('Configurar')}</button>
+      <button type="button" aria-label={tr('Ocultar consultas de IA')} onClick={close}><X size={17}/></button>
     </form>
     </>}
   </>
 }
 
 export function Assistant({view,setView,track,cloud,root}) {
+  const {tr,language,setLanguage}=useLanguage()
   const [config,setConfig] = useState(null)
   useEffect(()=>{
     if (!config) return
@@ -380,43 +388,49 @@ export function Assistant({view,setView,track,cloud,root}) {
   },[view,setView])
   if (!view) return null
   const cacheKey=track ? cloudKey(root,track,demo) : null
-  return <aside className={preferences?'assistant':'composer'} aria-label="Asistente musical"
+  return <aside className={preferences?'assistant':'composer'} aria-label={tr('Asistente musical')}
     onPointerEnter={e=>{
       if (collapsed && e.pointerType==='mouse') setView('ask')
     }}
     onPointerLeave={e=>{
       if (view==='ask' && e.pointerType==='mouse' && !e.currentTarget.querySelector('.prompt input:focus,.query-progress,dialog[open]')) setView('focus')
     }}>
-    {collapsed && <button className="ask-trigger" aria-label="Mostrar consultas de IA" onClick={()=>setView('ask')}>
-      <Sparkles size={16}/> Preguntar a la IA
+    {collapsed && <button className="ask-trigger" aria-label={tr('Mostrar consultas de IA')} onClick={()=>setView('ask')}>
+      <Sparkles size={16}/> {tr('Preguntar a la IA')}
     </button>}
     {preferences && <>
     <div className="heading">
-      <h3>{preferences?'Preferencias':'Sobre este tema'}</h3>
-      <button title="Volver a preguntas" onClick={()=>setView('ask')}>
+      <h3>{preferences?tr('Preferencias'):tr('Sobre este tema')}</h3>
+      <button title={tr('Volver a preguntas')} onClick={()=>setView('ask')}>
         {preferences?<Sparkles size={19}/>:<Settings size={19}/>}
       </button>
-      <button title="Cerrar asistente" onClick={close}><X size={19}/></button>
+      <button title={tr('Cerrar asistente')} onClick={close}><X size={19}/></button>
     </div>
+    <label>{tr('Idioma')}
+      <select value={language} onChange={e=>setLanguage(e.target.value)}>
+        <option lang="es" value="es">Español</option>
+        <option lang="en" value="en">English</option>
+      </select>
+    </label>
     <label className="demo-choice">
       <input type="checkbox" checked={demo} onChange={e=>{
         setDemo(e.target.checked)
         try { localStorage.setItem('JustMusic.demo',String(e.target.checked)) } catch {}
       }}/>
-      Modo demo local
+      {tr('Modo demo local')}
     </label>
-    <label>Velocidad de giro de la nube
+    <label>{tr('Velocidad de giro de la nube')}
       <select value={seconds} onChange={e=>{
         const value = Number(e.target.value)
         setSeconds(value)
         try { localStorage.setItem('JustMusic.rotationSeconds',String(value)) } catch {}
       }}>
-        <option value="72">Lenta · 72 s por vuelta</option>
-        <option value="36">Normal · 36 s por vuelta</option>
-        <option value="18">Rápida · 18 s por vuelta</option>
+        <option value="72">{tr('Lenta · 72 s por vuelta')}</option>
+        <option value="36">{tr('Normal · 36 s por vuelta')}</option>
+        <option value="18">{tr('Rápida · 18 s por vuelta')}</option>
       </select>
     </label>
-    <label>Resultados por consulta
+    <label>{tr('Resultados por consulta')}
       <select value={limit} onChange={e=>{
         const n = Number(e.target.value)
         setLimit(n)
@@ -425,24 +439,24 @@ export function Assistant({view,setView,track,cloud,root}) {
     </label>
     <SourcePriority value={priority} onChange={updatePriority} active={web && !demo}/>
     {demo ? <>
-      <p>0 tokens · Respuestas ficticias para las cuatro sugerencias. No se envían consultas ni se usa tu clave.</p>
-      <button className="folder" onClick={()=>setView(track?'ask':null)}>{track?'Probar sugerencias':'Listo'}</button>
+      <p>{tr('0 tokens · Respuestas ficticias para las cuatro sugerencias. No se envían consultas ni se usa tu clave.')}</p>
+      <button className="folder" onClick={()=>setView(track?'ask':null)}>{track?tr('Probar sugerencias'):tr('Listo')}</button>
     </> : <>
-    <p>El proveedor recibe tu pregunta y los metadatos. Puede tener costo. Las imágenes se cargan desde sitios externos.</p>
+    <p>{tr('El proveedor recibe tu pregunta y los metadatos. Puede tener costo. Las imágenes se cargan desde sitios externos.')}</p>
     {config?.url==='https://api.openai.com/v1/chat/completions' && <>
-      <label>Modo de consulta
+      <label>{tr('Modo de consulta')}
         <select value={mode} onChange={e=>setMode(e.target.value)}>
           <option value="normal">Normal</option>
-          <option value="web">Búsqueda web de OpenAI</option>
-          <option value="hybrid">Híbrido</option>
+          <option value="web">{tr('Búsqueda web de OpenAI')}</option>
+          <option value="hybrid">{tr('Híbrido')}</option>
         </select>
       </label>
-      {hybrid && <p>Hace dos consultas. Primero propone conexiones y luego busca fuentes, imágenes y videos. Si faltan obras, intenta completar la lista.</p>}
-      {web && <p>Requiere Responses y búsqueda web. Puede generar cargos adicionales y compartir términos con servicios externos.</p>}
+      {hybrid && <p>{tr('Hace dos consultas. Primero propone conexiones y luego busca fuentes, imágenes y videos. Si faltan obras, intenta completar la lista.')}</p>}
+      {web && <p>{tr('Requiere Responses y búsqueda web. Puede generar cargos adicionales y compartir términos con servicios externos.')}</p>}
     </>}
     <TokenEstimate mode={web?mode:'normal'} limit={limit} openai={config?.url==='https://api.openai.com/v1/chat/completions'}/>
-    <label className="demo-choice"><input type="checkbox" checked={debug} onChange={e=>setDebug(e.target.checked)}/>Diagnóstico JSON</label>
-    <p>Permite ver la respuesta de la próxima consulta en esta pestaña. Puede incluir información personal.</p>
+    <label className="demo-choice"><input type="checkbox" checked={debug} onChange={e=>setDebug(e.target.checked)}/>{tr('Diagnóstico JSON')}</label>
+    <p>{tr('Permite ver la respuesta de la próxima consulta en esta pestaña. Puede incluir información personal.')}</p>
     <Preferences {...{config,setConfig}} back={()=>setView(track?'ask':null)}/>
     </>}
     </>}
